@@ -1,0 +1,143 @@
+---
+// Install and use TritanDB from each client, one tab per client, in the hero's dark code card.
+// The install line shows; the example is collapsed until the reader opens it. Without
+// JavaScript, the first panel shows and the example still opens. The script adds the tab
+// behaviour (click, arrow keys, Home and End), remembers the reader's choice, and keeps the
+// example open or closed on every tab together.
+import { Code } from 'astro:components';
+import type { Client } from '../data/clients';
+
+interface Props {
+  clients: Client[];
+}
+
+const { clients } = Astro.props;
+---
+
+<div class="code-card client-tabs" data-client-tabs>
+  <div class="tabbar">
+    <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+    <div role="tablist" aria-label="Install and use TritanDB">
+      {clients.map((c, i) => (
+        <button
+          role="tab"
+          type="button"
+          id={`tab-${c.id}`}
+          aria-controls={`panel-${c.id}`}
+          aria-selected={i === 0 ? 'true' : 'false'}
+          tabindex={i === 0 ? 0 : -1}
+          data-client={c.id}
+        >
+          {c.label}
+        </button>
+      ))}
+    </div>
+  </div>
+  <div class="panels">
+  {clients.map((c, i) => (
+    <section role="tabpanel" id={`panel-${c.id}`} aria-labelledby={`tab-${c.id}`} hidden={i !== 0}>
+      <div class="step">
+        <code class="cmd">{c.install}</code>
+        <button class="copy" type="button" data-copy={c.install} aria-label={`Copy the ${c.label} install command`}>Copy</button>
+      </div>
+      <details class="example">
+        <summary>
+          <svg class="chevron" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="show">Show example</span><span class="hide">Hide example</span>
+          <span class="name">{c.file}</span>
+          <button class="copy" type="button" data-copy={c.code} aria-label={`Copy the ${c.label} example`}>Copy</button>
+        </summary>
+        <Code code={c.code} lang={c.lang} theme="github-dark-default" />
+      </details>
+    </section>
+  ))}
+  </div>
+</div>
+
+<script>
+  const key = 'tritandb-client';
+  for (const root of document.querySelectorAll<HTMLElement>('[data-client-tabs]')) {
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const select = (tab: HTMLButtonElement, focus = false) => {
+      for (const t of tabs) {
+        const on = t === tab;
+        t.setAttribute('aria-selected', String(on));
+        t.tabIndex = on ? 0 : -1;
+        root.querySelector<HTMLElement>(`#${t.getAttribute('aria-controls')}`)!.hidden = !on;
+      }
+      if (focus) tab.focus();
+    };
+    const saved = tabs.find(t => t.dataset.client === localStorage.getItem(key));
+    if (saved) select(saved);
+    const examples = [...root.querySelectorAll<HTMLDetailsElement>('details.example')];
+    for (const d of examples) {
+      d.addEventListener('toggle', () => examples.forEach(o => { if (o.open !== d.open) o.open = d.open; }));
+      // The copy button sits in the summary: copy without closing the example.
+      d.querySelector('summary .copy')?.addEventListener('click', e => e.preventDefault());
+    }
+    for (const tab of tabs) {
+      tab.addEventListener('click', () => {
+        select(tab);
+        localStorage.setItem(key, tab.dataset.client!);
+      });
+      tab.addEventListener('keydown', e => {
+        const i = tabs.indexOf(tab);
+        const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+        if (next === undefined) return;
+        e.preventDefault();
+        const target = tabs[(next + tabs.length) % tabs.length];
+        select(target, true);
+        localStorage.setItem(key, target.dataset.client!);
+      });
+    }
+  }
+</script>
+
+<style>
+  .client-tabs, [role='tabpanel'] { text-align: left; }
+  .tabbar {
+    display: flex; align-items: center; gap: 16px; padding: 0 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  [role='tablist'] { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+  [role='tab'] {
+    padding: 12px 12px 10px; border: 0; border-bottom: 2px solid transparent;
+    font: 500 12px/1 var(--ui); letter-spacing: 1px; text-transform: uppercase; white-space: nowrap;
+    color: #9fb0c8; background: none; cursor: pointer;
+  }
+  [role='tab']:hover { color: #e8eef7; }
+  [role='tab'][aria-selected='true'] { color: #fff; border-bottom-color: #01b0ec; }
+  [role='tab']:focus-visible { outline: 2px solid #01b0ec; outline-offset: -4px; border-radius: 4px; }
+  .step {
+    display: flex; align-items: center; gap: 12px; margin: 14px 14px 4px; padding: 6px 6px 6px 14px;
+    border-radius: 999px; background: rgba(255, 255, 255, 0.05); color: #e8eef7;
+  }
+  .cmd { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font-size: 13px; scrollbar-width: none; }
+  .cmd::before { content: '$ '; color: #01b0ec; }
+  .example { margin-top: 4px; }
+  summary {
+    display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 20px 8px;
+    font-family: var(--ui); font-size: 12px; letter-spacing: 1px; color: #9fb0c8;
+    list-style: none; cursor: pointer;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary:hover { color: #e8eef7; }
+  summary:focus-visible { outline: 2px solid #01b0ec; outline-offset: -4px; border-radius: 6px; }
+  .chevron { flex: none; transition: rotate 0.2s; }
+  .example[open] .chevron { rotate: 90deg; }
+  .example[open] .show, .example:not([open]) .hide,
+  .example:not([open]) .copy, .example:not([open]) .name { display: none; }
+  .name { margin-left: 12px; color: #6f819c; }
+  summary .copy { margin-left: auto; color: #9fb0c8; }
+  /* All panels share one grid cell, so the card keeps the tallest panel's height and the hero
+     does not move when the reader changes tabs. Hidden panels stay out of the accessibility tree. */
+  .panels { display: grid; }
+  [role='tabpanel'] { grid-area: 1 / 1; min-width: 0; }
+  [role='tabpanel'][hidden] { display: block; visibility: hidden; }
+  @media (max-width: 480px) {
+    .tabbar { padding: 0 6px; }
+    .tabbar .dots { display: none; }
+    [role='tab'] { padding-inline: 8px; }
+  }
+  .client-tabs :global(pre) { padding-top: 10px !important; }
+</style>

@@ -45,3 +45,17 @@ $RECYCLE.BIN/
 Network Trash Folder
 Temporary Items
 .apdisk
+
+# Cloudflare Pages output
+/dist/
+/*.zip
+/*.patch
+
+# Astro
+/node_modules/
+/.astro/
+/.cache/
+# Generated from the source repositories by scripts/sync-content.mjs on every build
+/src/content/docs/docs/reference/
+/src/content/docs/docs/v1/
+/src/generated/

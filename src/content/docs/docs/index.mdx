@@ -1,0 +1,30 @@
+---
+title: Overview
+description: TritanDB is an embedded time-series database for Rust. It stores, compresses and queries timestamped data.
+---
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+TritanDB is a time-series database. It runs inside your Rust program as a library.
+It keeps timestamped values on disk, compresses them, and answers queries over time ranges.
+
+## Main features
+
+- **Embedded.** You open a directory and use it. There is no server to install or operate.
+- **Small.** The core uses the Rust standard library and very few other crates.
+  It does not use an async runtime.
+- **Compact.** Data is stored in compressed columns.
+  Typical sensor data uses approximately 1 byte for each value.
+- **Fast aggregates.** Each block of data has a summary of each field.
+  Many aggregate queries use only these summaries and do not decode data.
+- **Crash-safe.** All data files have checksums and do not change after they are written.
+  After a crash, the database recovers all data that it reported as durable.
+- **Portable.** It runs on Linux and macOS, on x86-64 and ARM.
+
+## Start here
+
+<CardGrid>
+  <LinkCard title="Quickstart" href="/docs/quickstart/" description="Write data and run a query in a few lines of Rust." />
+  <LinkCard title="Data model" href="/docs/guides/data-model/" description="Tables, fields, tags, series and timestamps." />
+  <LinkCard title="Write data" href="/docs/guides/write/" description="Batches, durability, late data and retention." />
+  <LinkCard title="Query data" href="/docs/guides/query/" description="Filters, time ranges, aggregates and results." />
+</CardGrid>
