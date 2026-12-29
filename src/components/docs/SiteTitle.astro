@@ -1,0 +1,26 @@
+---
+// The original navbar brand: white hexagon outline, a light "Tritan" and a bold "DB".
+import Logo from '../Logo.astro';
+---
+<a href="/" class="site-title">
+  <Logo variant="outline" size={17} />
+  <span><span class="light">Tritan</span>DB</span>
+</a>
+
+<style>
+  .site-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: #fff;
+    font-family: 'Montserrat Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-decoration: none;
+    text-transform: uppercase;
+    white-space: nowrap;
+    view-transition-name: brand;
+  }
+  .light { font-weight: 400; }
+</style>

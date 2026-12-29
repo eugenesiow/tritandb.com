@@ -1,0 +1,16 @@
+// Cloudflare Workers static assets: the built site in dist/, with no Worker script.
+// Workers Builds (Git integration) runs `npm run check`, then `npx wrangler deploy` on master
+// and `npx wrangler versions upload` (a preview URL) on other branches.
+{
+  "name": "tritandb-com",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // Serve dist/404.html with status 404 for unknown paths.
+    "not_found_handling": "404-page",
+    "html_handling": "auto-trailing-slash"
+  },
+  // Production deploys attach the apex domain and create its DNS record.
+  // www redirects to it with a Redirect Rule in the dashboard (see README).
+  "routes": [{ "pattern": "tritandb.com", "custom_domain": true }]
+}

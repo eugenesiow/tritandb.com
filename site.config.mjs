@@ -1,0 +1,60 @@
+// The one file to edit when the documentation sources change.
+//
+// Nothing below `src/content/docs/docs/engine` or `src/content/docs/docs/v1` is written by hand:
+// `scripts/sync-content.mjs` regenerates both on every `astro dev` and `astro build` from the
+// repositories listed here, so the website never drifts from the code and docs it describes.
+
+export const site = 'https://tritandb.com';
+export const github = 'https://github.com/eugenesiow/tritandb-kt';
+export const paper = 'https://arxiv.org/abs/1801.07947';
+
+// Where each source comes from, in order of preference:
+//   1. the directory in the environment variable `env`,
+//   2. the sibling checkout at `local` (relative to this file),
+//   3. a fresh clone of `repo` at `ref` into `.cache/sources/` (CI, e.g. Cloudflare Pages).
+// TRITAN_ENGINE_REF / TRITAN_DOCS_REF override `ref` for the clone.
+export const sources = {
+  engine: {
+    repo: 'https://github.com/eugenesiow/tritandb-kt',
+    ref: 'rebuild/m0',
+    local: '../tritandb-kt',
+    env: 'TRITAN_ENGINE_DIR',
+  },
+  docs: {
+    repo: 'https://github.com/eugenesiow/tritandb-docs',
+    ref: 'master',
+    local: '../tritandb-docs',
+    env: 'TRITAN_DOCS_DIR',
+  },
+};
+
+// Reference pages generated from the engine repository, in sidebar order, under /docs/reference/.
+// `file` is a Markdown file in the repository; `crates` builds one page from every crate's `//!`
+// documentation (doc-tested by `cargo test`). Crates not listed in `order` are appended.
+// The guides and concept pages are written in src/content/docs/docs/.
+export const enginePages = [
+  {
+    crates: 'crates',
+    slug: 'crates',
+    title: 'Crates',
+    description: 'The crates of the TritanDB workspace, from their own documentation.',
+    order: ['tritan', 'tritan-query', 'tritan-storage', 'tritan-format', 'tritan-codec', 'tritan-sim'],
+  },
+];
+
+// The site leads with the Rust engine. Set to true to publish the original GitBook docs again
+// under /docs/v1 (they follow their own SUMMARY.md, so they need no other configuration).
+export const legacyDocs = false;
+
+// The quickstart's first step. It works when the crate is on crates.io.
+export const addCrate = 'cargo add tritan';
+
+// The home page's code sample: the first Rust example in this file's `//!` docs, which
+// `cargo test` compiles, so the sample cannot drift from the API.
+export const quickstart = 'crates/tritan/src/lib.rs';
+
+// The original documentation follows its own SUMMARY.md (GitBook), so its navigation needs no
+// configuration here. Every page carries this banner.
+export const legacyBanner =
+  'This page documents the original 2017 TritanDB, written in Kotlin for the JVM. ' +
+  'The Rust rebuild is documented under <a href="/docs/engine/">Rust engine</a>.';

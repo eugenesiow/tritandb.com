@@ -1,0 +1,160 @@
+---
+// "What is a time-series database?": the problem in numbers, three diagrams of how TritanDB
+// handles it, and an honest note on when to use something else.
+// The figures in the diagrams come from the docs (concepts/compression.md, concepts/storage.md):
+// keep them in step if the engine changes.
+---
+
+<section id="how-it-works" class="container content-section how">
+  <div class="narrow">
+    <h2>What is a <span class="nowrap">time-series</span> database?</h2>
+    <p class="lead">
+      A thermometer that sends one reading each second makes 86,400 readings a day. A fleet of
+      10,000 makes 864 million. Each reading is a time, a source and a value. You seldom change a
+      reading after you write it. You ask about ranges: the average for the last hour, the peak
+      for last week. A time-series database is built for this pattern.
+    </p>
+  </div>
+
+  <ol class="steps">
+    <li class="step reveal">
+      <svg viewBox="0 0 320 150" role="img" aria-labelledby="d1">
+        <title id="d1">New readings join the end of the data. Old data does not change.</title>
+        <line class="axis" x1="16" y1="76" x2="304" y2="76" />
+        <text class="label" x="16" y="94">time →</text>
+        <polyline class="series" points="24,58 56,50 88,54 120,42 152,46 184,36 216,44 248,34 276,28" />
+        {[[24,58],[56,50],[88,54],[120,42],[152,46],[184,36],[216,44],[248,34]].map(([x, y]) => (
+          <circle class="point" cx={x} cy={y} r="3" />
+        ))}
+        <circle class="new" cx="276" cy="28" r="5.5" />
+        <line class="arrow" x1="276" y1="38" x2="276" y2="104" />
+        <text class="label accent" x="268" y="66" text-anchor="end">new</text>
+        {Array.from({ length: 8 }, (_, i) => (
+          <rect class={i === 7 ? 'cell new' : 'cell'} x={16 + i * 35} y="110" width="31" height="26" rx="4" />
+        ))}
+      </svg>
+      <h3><span>1</span> Append</h3>
+      <p>
+        Readings arrive in time order, so TritanDB adds each one to the end. It does not search or
+        rewrite old data on each write. Writes stay fast as the data grows.
+      </p>
+    </li>
+
+    <li class="step reveal">
+      <svg viewBox="0 0 320 150" role="img" aria-labelledby="d2">
+        <title id="d2">23.4, 23.5, 23.5, 23.6 become 234, 235, 235, 236, then 0, 1, 1, 2 at 2 bits each. 1,024 timestamps use 21 bytes instead of 8 KB.</title>
+        <text class="mono" x="16" y="24">23.4  23.5  23.5  23.6</text>
+        <text class="label" x="304" y="24" text-anchor="end">64 bits each</text>
+        <text class="mono" x="16" y="48">234   235   235   236</text>
+        <text class="label" x="304" y="48" text-anchor="end">× 10</text>
+        <text class="mono accent" x="16" y="72">0     1     1     2</text>
+        <text class="label accent" x="304" y="72" text-anchor="end">− 234 · 2 bits each</text>
+        <line class="axis" x1="16" y1="88" x2="304" y2="88" />
+        <text class="label" x="16" y="106">1,024 timestamps, 1 s apart</text>
+        <rect class="size context" x="16" y="114" width="232" height="10" rx="2" />
+        <text class="label" x="256" y="123">8 KB</text>
+        <rect class="size accent-fill" x="16" y="130" width="4" height="10" rx="2" />
+        <text class="label accent" x="28" y="139">21 bytes</text>
+      </svg>
+      <h3><span>2</span> Compress</h3>
+      <p>
+        Readings that are next to each other are similar. TritanDB stores each column on its own
+        and keeps only the small differences. No bit of data is lost.
+      </p>
+    </li>
+
+    <li class="step reveal">
+      <svg viewBox="0 0 320 150" role="img" aria-labelledby="d3">
+        <title id="d3">A query over a time range adds the summaries of the blocks inside it and decodes only the two blocks at its edges.</title>
+        <text class="label" x="160" y="22" text-anchor="middle">your time range</text>
+        <path class="bracket" d="M34 40 V30 H282 V40" />
+        {Array.from({ length: 8 }, (_, i) => {
+          const edge = i === 0 || i === 7;
+          return (
+            <g>
+              <rect class={edge ? 'block edge' : 'block'} x={16 + i * 36} y="50" width="32" height="48" rx="4" />
+              <text class={edge ? 'sigma edge' : 'sigma'} x={32 + i * 36} y="79" text-anchor="middle">{edge ? '…' : 'Σ'}</text>
+            </g>
+          );
+        })}
+        <rect class="block edge" x="16" y="118" width="12" height="12" rx="2" />
+        <text class="label" x="34" y="128">decoded</text>
+        <rect class="block" x="106" y="118" width="12" height="12" rx="2" />
+        <text class="label" x="124" y="128">summary only</text>
+      </svg>
+      <h3><span>3</span> Summarise</h3>
+      <p>
+        Each block keeps its count, sum, minimum and maximum. To average a month, TritanDB adds
+        the block summaries. It decodes only the blocks at the two edges of the range.
+      </p>
+    </li>
+  </ol>
+
+  <div class="tradeoff reveal">
+    <div>
+      <h3>Use TritanDB when</h3>
+      <ul>
+        <li>you write many readings and seldom change them,</li>
+        <li>you query by time range and aggregate,</li>
+        <li>you run on a small device, or storage costs money.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Use SQLite or Postgres when</h3>
+      <ul>
+        <li>you update or delete single rows often,</li>
+        <li>you need joins or transactions across tables,</li>
+        <li>your data is small and one general database is simpler.</li>
+      </ul>
+    </div>
+  </div>
+  <p class="text-muted more">
+    See how <a href="/docs/concepts/storage/">storage</a> and{' '}
+    <a href="/docs/concepts/compression/">compression</a> work.
+  </p>
+</section>
+
+<style>
+  .nowrap { white-space: nowrap; }
+  .lead { font-size: clamp(17px, 1.6vw, 19px); color: var(--muted); }
+  .steps {
+    display: grid; gap: 16px; margin: 40px 0 16px; padding: 0; list-style: none; text-align: left;
+  }
+  @media (min-width: 900px) { .steps { grid-template-columns: repeat(3, 1fr); } }
+  .step { padding: 22px 24px 8px; border-radius: 16px; background: var(--surface-raised); }
+  .step svg { display: block; width: 100%; height: auto; margin-bottom: 18px; overflow: visible; }
+  .step h3 { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 18px; }
+  .step h3 span {
+    display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+    font: 600 13px/1 var(--ui); color: #fff; background: var(--accent);
+  }
+  .step p { font-size: 15px; color: var(--muted); }
+
+  /* Diagram inks: text tokens for words, the logo's cyan for data, pink for what the step is about. */
+  svg text { font: 11px var(--ui); fill: var(--muted); }
+  svg .mono { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--ink); white-space: pre; }
+  svg .accent { fill: var(--accent); }
+  .axis { stroke: var(--hairline); stroke-width: 1.5; }
+  .series { fill: none; stroke: #01b0ec; stroke-width: 2; stroke-linejoin: round; }
+  .point { fill: #01b0ec; }
+  .new { fill: var(--accent); stroke: var(--surface-raised); stroke-width: 2; }
+  .arrow { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 3 3; }
+  .cell { fill: light-dark(#dbe9fb, #23415f); }
+  .cell.new { fill: var(--accent); stroke: none; }
+  .size.context { fill: var(--context); }
+  .accent-fill { fill: var(--accent); }
+  .bracket { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+  .block { fill: light-dark(#dbe9fb, #23415f); }
+  .block.edge { fill: var(--accent); }
+  .sigma { font: 600 15px var(--ui); fill: light-dark(#2c3d80, #8cc2ff); }
+  .sigma.edge { fill: #fff; }
+
+  .tradeoff {
+    display: grid; gap: 16px; margin-top: 16px; padding: 24px 28px 8px; text-align: left;
+    border: 1px solid var(--hairline); border-radius: 16px;
+  }
+  @media (min-width: 700px) { .tradeoff { grid-template-columns: 1fr 1fr; gap: 32px; } }
+  .tradeoff h3 { margin-bottom: 10px; font-size: 16px; }
+  .tradeoff ul { margin: 0 0 16px; padding-left: 18px; color: var(--muted); font-size: 15px; line-height: 1.7; }
+  .more { margin-top: 24px; }
+</style>

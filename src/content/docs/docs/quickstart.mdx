@@ -1,0 +1,36 @@
+---
+title: Quickstart
+description: Add TritanDB to a Rust project, write data and run a query.
+---
+import { Code, Steps } from '@astrojs/starlight/components';
+import sources from '../../../generated/sources.json';
+import { addCrate } from '../../../../site.config.mjs';
+
+<Steps>
+
+1. Add the `tritan` crate to your project.
+
+   <Code code={addCrate} lang="sh" />
+
+2. Copy this example into your program.
+
+   <Code code={sources.engine.quickstart} lang="rust" title="main.rs" />
+
+   The example opens a database in the `data/` directory and creates the table `weather`.
+   It writes one point and calculates hourly aggregates for one day.
+
+3. Run your program.
+
+   ```sh
+   cargo run
+   ```
+
+</Steps>
+
+This example is the documentation example of the `tritan` crate.
+The tests of the crate compile it, so it agrees with the current API.
+
+## Next steps
+
+- Read the [data model](/docs/guides/data-model/).
+- Learn how to [write data](/docs/guides/write/) and [query data](/docs/guides/query/).
