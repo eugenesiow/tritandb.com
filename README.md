@@ -45,19 +45,35 @@ sibling is read in place only while it is on the configured branch. On any other
 configured ref is exported with `git archive`, and the checkout is left alone.
 `TRITAN_ENGINE_REF` / `TRITAN_DOCS_REF` override the ref.
 
-## Deploy (Cloudflare Pages)
+## Deploy (Cloudflare Workers)
 
-Use Git integration on this repository: production branch `master`, build command `npm run check`,
-output directory `dist`. `.node-version` pins Node. `public/_headers` sets the security and cache headers.
+The site is static files served by Workers static assets. `wrangler.jsonc` holds the settings:
+the `dist` directory, the 404 page and the `tritandb.com` custom domain. `.node-version` pins Node.
+`public/_headers` sets the security and cache headers.
+
+Set up the build once, in the Cloudflare dashboard:
+
+1. **Workers & Pages → Create → Import a repository.** Select `eugenesiow/tritandb.com`.
+2. Set the project name to `tritandb-com` (the `name` in `wrangler.jsonc`).
+3. Set the build command to `npm run check`. A broken link then stops the deploy.
+   Keep the deploy command `npx wrangler deploy` and the production branch `master`.
+4. Turn on builds for non-production branches. Each branch then gets a preview URL.
+
+The first deploy from `master` attaches `tritandb.com` and creates its DNS record. Then, in the
+`tritandb.com` zone:
+
+- **www:** add a proxied `AAAA` record `www` → `100::`. Then add a Redirect Rule from the
+  template "Redirect from WWW to root" (301, keeps the path and query).
+- **SSL/TLS → Edge Certificates:** turn on "Always Use HTTPS".
 
 - **Before launch:** publish the crate (the quickstart says `cargo add tritan`), and remove the
   "Not yet released" note from `server.md` when the server ships. Update each client in
   `src/data/clients.ts` to its real API and package name when it ships.
-- **The rebuild branch must be public first.** CI clones `rebuild/m0` from GitHub, which does not
-  have that branch yet, so the build fails until it is pushed. Point `site.config.mjs` at `master`
-  once the rebuild lands there.
-- **Redeploy when the docs change.** Create a deploy hook in Pages. In tritandb-kt, add a workflow
-  that calls the hook on pushes to the synced branch.
-- The root `index.html`, `css/`, `js/`, `img/` and `CNAME` are the old GitHub Pages site, kept
-  untouched until DNS moves. Astro does not read them. Delete them once Cloudflare serves
-  tritandb.com. The images the new site uses are copied in `src/assets/`.
+- **Follow the engine.** The build clones `rebuild/m0` of tritandb-kt. Point `site.config.mjs` at
+  `master` once the rebuild lands there.
+- **Redeploy when the engine changes.** Create a deploy hook (Settings → Builds → Deploy Hooks) for
+  `master`. Store its URL as a secret in tritandb-kt, and add a workflow that sends a POST to it on
+  pushes to the synced branch. The URL is the credential: keep it secret.
+- The root `index.html`, `css/`, `js/`, `img/` and `CNAME` are the old GitHub Pages site. Astro
+  does not read them. Delete them, and turn off GitHub Pages for this repository, once Cloudflare
+  serves tritandb.com. The images the new site uses are copied in `src/assets/`.
