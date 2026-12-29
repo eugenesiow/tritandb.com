@@ -74,6 +74,5 @@ The first deploy from `master` attaches `tritandb.com` and creates its DNS recor
 - **Redeploy when the engine changes.** Create a deploy hook (Settings → Builds → Deploy Hooks) for
   `master`. Store its URL as a secret in tritandb-kt, and add a workflow that sends a POST to it on
   pushes to the synced branch. The URL is the credential: keep it secret.
-- The root `index.html`, `css/`, `js/`, `img/` and `CNAME` are the old GitHub Pages site. Astro
-  does not read them. Delete them, and turn off GitHub Pages for this repository, once Cloudflare
-  serves tritandb.com. The images the new site uses are copied in `src/assets/`.
+- The 2017 site (GitHub Pages) is in the git history before the commit "Remove the old GitHub
+  Pages site". Its images live on in `src/assets/`. GitHub Pages is off for this repository.
