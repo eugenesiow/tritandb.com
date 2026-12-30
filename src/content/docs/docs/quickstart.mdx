@@ -1,36 +1,42 @@
 ---
 title: Quickstart
-description: Add TritanDB to a Rust project, write data and run a query.
+description: Write one minute of inference traffic in Rust and compare incoming and completed requests.
+tableOfContents: false
 ---
-import { Code, Steps } from '@astrojs/starlight/components';
-import sources from '../../../generated/sources.json';
+import { Code } from '@astrojs/starlight/components';
+import example from '../../../data/quickstart.rs?raw';
 import { addCrate } from '../../../../site.config.mjs';
 
-<Steps>
+Can an inference service keep up with incoming requests? You'll write 60 one-second samples to a local database and compare the totals for requests received and completed.
 
-1. Add the `tritan` crate to your project.
+## Create a Rust project
 
-   <Code code={addCrate} lang="sh" />
+<Code code={`cargo new inference\ncd inference\n${addCrate}`} lang="sh" frame="none" />
 
-2. Copy this example into your program.
+## Record one minute of traffic
 
-   <Code code={sources.engine.quickstart} lang="rust" title="main.rs" />
+Replace the contents of `src/main.rs` with this program. Each second, the service receives 12 requests for the `llama` model and completes 10. TritanDB stores the samples in `data/`.
 
-   The example opens a database in the `data/` directory and creates the table `weather`.
-   It writes one point and calculates hourly aggregates for one day.
+<Code code={example.trim()} lang="rust" title="src/main.rs" wrap />
 
-3. Run your program.
+## Check the totals
 
-   ```sh
-   cargo run
-   ```
+```sh frame="none"
+cargo run
+```
 
-</Steps>
+The program prints two sums for the minute starting at 14:06.
 
-This example is the documentation example of the `tritan` crate.
-The tests of the crate compile it, so it agrees with the current API.
+```text frame="none"
+sum(received) = 720
+sum(completed) = 600
+```
+
+The service received **120 more requests than it completed** in one minute.
+
+You can run the program again. It reuses the table, and TritanDB [merges points](/docs/guides/data-model/#point) with the same model and timestamp. The totals stay the same.
 
 ## Next steps
 
-- Read the [data model](/docs/guides/data-model/).
-- Learn how to [write data](/docs/guides/write/) and [query data](/docs/guides/query/).
+- [See how TritanDB handles late samples](/docs/guides/write/#write-data-out-of-order).
+- [Track the backlog over 21 minutes](/docs/guides/query/#track-the-request-backlog).

@@ -12,7 +12,7 @@ data/
   MANIFEST                 the list of live files and the last checkpoint
   catalog-00000003.cat     tables and series
   wal/                     the write-ahead log
-  2026-12-28/              one directory for each UTC day
+  2026-01-01/              one directory for each UTC day
     seg-00000007.tsb       blocks of data
     seg-00000007.tix       the index of the blocks in the segment
 ```
@@ -36,7 +36,7 @@ A block never crosses an hour. Thus a query with hourly or daily buckets can use
 
 A block holds the rows of one series for a time range. The default size is approximately 64 KB.
 
-The data is in columns. All fields of the block use one shared timestamp column. Each field has its own column of values. A bitmap shows which rows have a value. Null values use no space.
+In the `inference` table, the `received` and `completed` fields share one timestamp column. Each field has its own column of values. A bitmap shows which rows have a value. Null values use no space.
 
 Each field of each block has a summary:
 
@@ -50,10 +50,14 @@ The index file of the segment keeps the headers and summaries of all its blocks.
 
 ## Read path
 
+Suppose a worker reports once per second for four hours, with one block per hour and no late writes. To total completions from 12:30 to 15:30 UTC, TritanDB reads the relevant counts from the first and last blocks. The two middle blocks fit entirely inside the range, so the query can use their stored sums.
+
+The [homepage query](/#inference) groups by minute. A whole hour’s sum cannot answer that query because it spans 60 buckets.
+
 1. The tag index gives the series that match the filters.
 2. The block index gives the blocks of each series in the time range.
-3. For an aggregate, a block that is fully inside one bucket gives its summary. TritanDB does not read or decode it.
-4. Blocks at the edges of the range are read and decoded. Only the requested columns are decoded.
+3. For an aggregate without field filters, TritanDB can use the summary of a block that fits inside the requested range and one bucket, provided no other data for that series overlaps the block.
+4. For partial or overlapping blocks, TritanDB reads the columns it needs and merges any duplicate timestamps.
 5. The results are merged with the points that are still in memory.
 
 Decoded blocks stay in a cache of fixed size. The least recently used blocks leave first.

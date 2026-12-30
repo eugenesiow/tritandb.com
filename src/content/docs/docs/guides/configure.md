@@ -3,16 +3,17 @@ title: Configure
 description: The options of a TritanDB database and their default values.
 ---
 
-Give options when you open a database. Start from the defaults and change only what you need.
+Set options when you open a database. For a service that keeps 30 days of request counts, set `retention_days` and leave the other options at their defaults.
 
 ```rust
 let opts = Options {
-    sync: SyncMode::Interval(Duration::from_secs(1)),
     retention_days: Some(30),
     ..Options::default()
 };
-let db = Db::open("data/", opts)?;
+let db = Db::open("live-traffic/", opts)?;
 ```
+
+Retention removes entire UTC days based on the current date. This example uses a separate directory so it leaves the [quickstart’s historical samples](/docs/quickstart/) intact.
 
 Only `precision` is stored in the database. You set the other options each time you open it.
 

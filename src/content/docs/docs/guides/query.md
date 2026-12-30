@@ -5,12 +5,14 @@ description: Select series by tag, read points in a time range, and calculate ag
 
 ## Build a query
 
-A query starts with a table. Then you select series with tag filters and set a time range.
+Start with the database from the [Rust quickstart](/docs/quickstart/). Select the `llama` model and the minute starting at 14:06 UTC on 1 January 2026. The timestamps are in milliseconds.
 
 ```rust
-let q = Query::table("weather")
-    .filter_tag("station", "KLAS")
-    .time(t0..t1);
+let start = 1_767_276_360_000;
+let end = start + 60_000;
+let q = Query::table("inference")
+    .filter_tag("model", "llama")
+    .time(start..end);
 let mut rows = db.query(&q)?;
 ```
 
@@ -22,13 +24,13 @@ Without filters, the query uses all series of the table. All filters must match.
 | `filter(TagFilter::In(key, values))` | the tag `key` has one of the values |
 | `filter(TagFilter::Ne(key, value))` | the tag `key` has a different value or is missing |
 
-`time` takes a Rust range. `t0..t1` does not include `t1`. `t0..=t1` includes it.
+The range `start..end` includes 14:06:00 and excludes 14:07:00. Use `start..=end` to include the endpoint.
 
 ## Read points
 
-Without aggregates, a query returns the points of each series. To return only some fields, use `fields`.
+The query returns 60 points for this model. Use `fields` to select a subset of columns, such as `completed` alone.
 
-You can add a moving average as a new column:
+You can add a moving average as a new column.
 
 | Window | Column | Calculation |
 |---|---|---|
@@ -42,10 +44,18 @@ Both windows use the time between points, so they work with irregular intervals.
 Use `aggregate` for one result over the full range. Use `bucket` for one result per time bucket. Buckets start at multiples of the width from the Unix epoch.
 
 ```rust
-let q = Query::table("weather")
-    .time(t0..t1)
-    .bucket(Duration::from_secs(3600), [Agg::avg("temp"), Agg::max("wind")]);
+let minute = Duration::from_secs(60);
+let q = Query::table("inference")
+    .filter_tag("model", "llama")
+    .time(start..end)
+    .bucket(minute, [
+        Agg::sum("received"),
+        Agg::sum("completed"),
+    ]);
+let mut rows = db.query(&q)?;
 ```
+
+For 14:06, `sum(received)` returns 720 and `sum(completed)` returns 600. Using `count(received)` would give 60, the number of samples.
 
 | Aggregate | Result |
 |---|---|
@@ -58,11 +68,11 @@ let q = Query::table("weather")
 
 `count` includes NaN values. `sum`, `avg`, `min` and `max` ignore them. An aggregate with no values is null.
 
-The column of an aggregate has the name `function(field)`, for example `avg(temp)`.
+The column of an aggregate has the name `function(field)`, for example `sum(received)`.
 
 ### Group results
 
-By default, each series gives its own results. To change this, call `group_by` after `aggregate` or `bucket`.
+If each worker has its own tag, the default query returns a batch per worker. To total all workers for the selected model, add `.group_by(GroupBy::All)` after `bucket`.
 
 | Grouping | Result |
 |---|---|
@@ -74,7 +84,7 @@ By default, each series gives its own results. To change this, call `group_by` a
 
 ### Fill empty buckets
 
-By default, buckets with no data are not returned. To change this, call `fill` after `bucket`.
+A missing minute can mean the worker stopped reporting. Use `.fill(Fill::Null)` after `bucket` to distinguish missing data from a reported count of zero.
 
 | Fill | Empty buckets |
 |---|---|
@@ -98,7 +108,18 @@ By default, buckets with no data are not returned. To change this, call `fill` a
 | `names` | one name for each column |
 | `columns` | typed arrays with one value for each row |
 
-Use `batch.column("avg(temp)")` to get a column by name. Each column maps directly to an Apache Arrow array.
+Use `batch.column("sum(received)")` to get a column by name. Each column maps directly to an Apache Arrow array.
+
+## Track the request backlog
+
+The [server example](/docs/server/#inference-example) loads all 1,260 samples and runs the same two sums in SQL. The file uses Unix seconds. The Rust quickstart uses milliseconds.
+
+Start with zero outstanding requests. For each minute, add the number of requests received and subtract the number completed. This assumes no requests are dropped or cancelled.
+
+- At **14:06 UTC**, arrivals first exceed completions by 120 requests.
+- At **14:13**, the service receives 620 requests and completes 620. The backlog holds steady at 1,660 requests.
+- At **14:14**, the service finishes 610 requests while 450 arrive. The backlog shrinks by 160.
+- By **14:20**, the service has caught up. Total arrivals and completions now match.
 
 ## Concurrency
 

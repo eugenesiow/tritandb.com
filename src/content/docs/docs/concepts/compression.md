@@ -3,7 +3,7 @@ title: Compression
 description: The algorithms that TritanDB uses to compress timestamps and values.
 ---
 
-TritanDB compresses each column separately. The values of a column are split into vectors of 1024 values. Each vector selects the encoding that gives the smallest result.
+TritanDB compresses timestamps, `received` and `completed` separately in the [inference example](/docs/server/#inference-example). It splits each column into vectors of up to 1,024 values and chooses the smallest encoding for each vector.
 
 All encodings are lossless. Every value decodes to the same bits, including NaN, ±0, infinities and subnormal numbers.
 
@@ -19,19 +19,21 @@ All encodings are lossless. Every value decodes to the same bits, including NaN,
 
 TritanDB stores the first timestamp of a vector. Then it stores the difference between each pair of timestamps, minus the smallest difference. The results are bit-packed at the smallest width that holds them.
 
-When a sensor sends data at a constant interval, all differences are equal. The width is then 0 bits. A vector of 1024 timestamps uses 21 bytes.
+In the sample traffic, the worker reports every second. Subtracting the fixed one-second interval leaves only zeros, which take no bits to store.
+
+For 1,024 evenly spaced timestamps, the encoder writes a 4-byte header, an 8-byte starting timestamp and an 8-byte interval. The timestamp vector uses **20 bytes**. The same timestamps take 8,192 bytes as raw 64-bit integers. Both sizes exclude request counts and block metadata.
 
 ## Floating-point values: ALP
 
-Most sensor values start as short decimal numbers, such as `23.4`. ALP (Adaptive Lossless floating-Point compression) uses this.
+If you also record latency, you might store a value like `42.7` milliseconds. ALP (Adaptive Lossless floating-Point compression) takes advantage of short decimals.
 
-For each vector, ALP finds a power of 10 that changes the values to integers: `23.4` becomes `234`. Then it encodes the integers with frame of reference and bit-packing. A value that does not decode to the same bits is kept as an exception, with its position.
+For each vector, ALP finds a power of 10 that changes the values to integers. For example, `42.7` becomes `427`. Then it encodes the integers with frame of reference and bit-packing. A value that does not decode to the same bits is kept as an exception, with its position.
 
 Some values are not decimals, for example the result of a calculation. For these, ALP-RD splits each value into two parts. The high bits change little and use a small dictionary. The low bits are bit-packed.
 
 ## Integers: frame of reference
 
-Frame of reference (FOR) subtracts the minimum of the vector from each value. The results are small and are bit-packed. For values that increase, such as counters, delta encoding is applied first.
+Frame of reference (FOR) subtracts the smallest value in the vector from every value. If a worker completes 10 or 11 requests each second, the differences are 0 or 1. Each difference fits in one bit. For steadily increasing counters, the encoder can use differences between successive values instead.
 
 ## Bit-packing: FastLanes
 

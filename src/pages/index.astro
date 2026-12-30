@@ -1,43 +1,15 @@
 ---
-// The home page keeps the 2017 site's design language (sky-blue hero, tri-colour hexagon, Saira
-// uppercase headings, gradient feature icons, the wood band and yellow button), modernised.
-// The client tabs come from src/data/clients.ts; the Rust tab uses the engine's own quickstart.
-import '@fontsource-variable/saira/wdth.css';
-import '@fontsource-variable/montserrat';
-import { Picture } from 'astro:assets';
+import '@fontsource-variable/saira';
+import githubIcon from '@fortawesome/fontawesome-free/svgs/brands/github.svg?raw';
+import SiteTitle from '../components/docs/SiteTitle.astro';
 import ClientTabs from '../components/ClientTabs.astro';
 import HowItWorks from '../components/HowItWorks.astro';
-import Icon from '../components/Icon.astro';
-import Logo from '../components/Logo.astro';
 import bargate from '../assets/bargate.svg';
-import wood from '../assets/wood.jpg';
-import sources from '../generated/sources.json';
-import { benchmarks } from '../data/benchmarks';
-import { clients as designed } from '../data/clients';
-import { github, paper } from '../../site.config.mjs';
+import { engineRef, engineUrl, github, originalEngineUrl, paper } from '../../site.config.mjs';
 
-const title = 'TritanDB: the minimal time-series database, written in Rust';
-const description =
-  'TritanDB is a minimal, fast and efficient time-series database built on state-of-the-art algorithms. ' +
-  'It runs anywhere on ARM or x86, embedded in your application.';
+const title = 'TritanDB is a high-performance time-series database in Rust';
+const description = 'TritanDB is a time-series database written in Rust. It compresses columns on disk and uses block summaries to answer range queries.';
 const canonical = new URL('/', Astro.site);
-const { quickstart } = sources.engine;
-const clients = designed.map(c => (c.id === 'rust' && quickstart ? { ...c, code: quickstart } : c));
-const unreleased = clients.filter(c => !c.available).map(c => c.label);
-if (unreleased.length) console.warn(`[home] client tabs show unreleased clients: ${unreleased.join(', ')} (src/data/clients.ts)`);
-if (benchmarks.placeholder) console.warn('[home] benchmarks are placeholder data (src/data/benchmarks.ts)');
-
-const comparisons = benchmarks.comparisons.map(c => {
-  const max = Math.max(...c.results.map(r => r.value));
-  const ranked = [...c.results].sort((a, b) => (c.better === 'higher' ? b.value - a.value : a.value - b.value));
-  return { ...c, rows: ranked.map(r => ({ ...r, label: c.format(r.value), width: (r.value / max) * 100 })) };
-});
-const nav = [
-  ['#features', 'Features'],
-  ['#how-it-works', 'How it works'],
-  ['#benchmarks', 'Benchmarks'],
-  ['#download', 'Get started'],
-];
 ---
 <!doctype html>
 <html lang="en">
@@ -48,14 +20,13 @@ const nav = [
   <meta name="description" content={description}>
   <link rel="canonical" href={canonical}>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <meta name="theme-color" content="#82b8f6" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#23415f" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#dcefff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#152e49" media="(prefers-color-scheme: dark)">
   <meta property="og:type" content="website">
   <meta property="og:url" content={canonical}>
   <meta property="og:title" content={title}>
   <meta property="og:description" content={description}>
   <script is:inline>
-    // Follow the theme chosen in the docs (Starlight stores it), else the system setting.
     try {
       const theme = localStorage.getItem('starlight-theme');
       if (theme === 'light' || theme === 'dark') document.documentElement.style.colorScheme = theme;
@@ -63,407 +34,141 @@ const nav = [
   </script>
 </head>
 <body id="page-top">
-  <a class="skip" href="#features">Skip to content</a>
-
-  <nav class="navbar" aria-label="Main">
-    <div class="container navbar-inner">
-      <a class="navbar-brand" href="#page-top">
-        <Logo variant="outline" size={17} /><span><span class="light">Tritan</span>DB</span>
+  <a class="skip" href="#main">Skip to content</a>
+  <header>
+    <nav class="container" aria-label="Main">
+      <SiteTitle />
+      <a href="/docs/"><span class="long">Documentation</span><span class="short">Docs</span></a>
+      <a href={engineUrl} class="github">
+        <span class="mark" aria-hidden="true" set:html={githubIcon} />
+        <span>GitHub</span>
       </a>
-      <button class="navbar-toggle" type="button" aria-expanded="false" aria-controls="menu">
-        Menu <Icon name="bars" />
-      </button>
-      <ul class="nav" id="menu">
-        {nav.map(([href, label]) => <li><a href={href}>{label}</a></li>)}
-        <li><a href="/docs/">Docs</a></li>
-        <li><a class="menu-icon" href={github}><Icon name="github" label="GitHub" /></a></li>
-      </ul>
-    </div>
-  </nav>
-
-  <header class="intro">
-    <div class="intro-body container">
-      <h1 class="brand-heading"><Logo size={150} /></h1>
-      <p class="intro-text">
-        Why compromise between performance and footprint?
-        <br>Get the <strong>minimal time-series database</strong>, written in <strong>Rust</strong>.
-      </p>
-      <div class="actions">
-        <a href="/docs/quickstart/" class="btn btn-secondary btn-lg">Get Started</a>
-        <a href={github} class="btn btn-ghost btn-lg"><Icon name="github" /> GitHub</a>
-      </div>
-      <ClientTabs clients={clients} />
-    </div>
+    </nav>
   </header>
-
-  <main>
-    <section class="features container content-section" id="features">
-      <h2 class="visually-hidden">Features</h2>
-      <svg width="0" height="0" aria-hidden="true" class="defs">
-        <linearGradient id="feature-gradient" x1="0" x2="1"><stop stop-color="#dc2430" /><stop offset="1" stop-color="#7b4397" /></linearGradient>
-      </svg>
-      <div class="feature-grid">
-        <div class="feature-item reveal">
-          <Icon name="microchip" fill="url(#feature-gradient)" />
-          <h3>Embedded</h3>
-          <p class="text-muted">Runs inside your application, like <a href="https://sqlite.org/">SQLite</a> or <a href="https://duckdb.org/">DuckDB</a>. Open a directory, write batches and query from any thread, with no server or async runtime to manage.</p>
+  <main id="main">
+    <section class="intro" aria-labelledby="headline">
+      <div class="container split">
+        <div>
+          <h1 id="headline">A high-performance <span>time-series</span> database in Rust</h1>
+          <p>Track inference traffic, sensor readings and application metrics. Embed TritanDB in your application or use its HTTP server, currently in development.</p>
+          <a class="primary" id="download" href="/docs/quickstart/">Quickstart <span aria-hidden="true">→</span></a>
         </div>
-        <div class="feature-item reveal">
-          <Icon name="shield" fill="url(#feature-gradient)" />
-          <h3>Crash-safe</h3>
-          <p class="text-muted">Checksummed, immutable files and a write-ahead log with strict fsync rules. Recovery is tested under deterministic simulation of crashes, torn writes and fsync errors.</p>
-        </div>
-        <div class="feature-item reveal">
-          <Icon name="jetFighter" fill="url(#feature-gradient)" />
-          <h3>Performant</h3>
-          <p class="text-muted">Fast, lightweight compression with ALP floats and FastLanes bit-packing in columnar blocks. Aggregates read per-block summaries and decode only the blocks at the edges of a range. Built on our <a href={paper}>state-of-the-art research</a>.</p>
-        </div>
-        <div class="feature-item reveal">
-          <Icon name="codeBranch" fill="url(#feature-gradient)" />
-          <h3>Open Source and Cross Platform</h3>
-          <p class="text-muted">TritanDB is licensed under the <a href="https://choosealicense.com/licenses/apache-2.0/">Apache License 2.0</a>, so you can use it commercially! It is written in Rust with a minimal dependency budget and runs anywhere on ARM or x86.</p>
-        </div>
+        <ClientTabs />
       </div>
-      <hr>
-      <p class="text-muted">Learn <a href="/docs/">more</a>, see the <a href={github}>source code</a> or dive in and <a href="#download">get started</a>!</p>
     </section>
 
     <HowItWorks />
 
-    <section id="benchmarks" class="container content-section">
-      <div class="narrow">
-        <h2>Benchmarks</h2>
-        {benchmarks.placeholder && <p class="badge">Placeholder data · not yet measured</p>}
-        <p class="text-muted">{benchmarks.setup}.</p>
-      </div>
-
-      <dl class="tiles">
-        {benchmarks.headline.map(t => (
-          <div class="tile reveal">
-            <dt>{t.label}</dt>
-            <dd><span class="tile-value">{t.value}</span> <span class="tile-unit">{t.unit}</span></dd>
-          </div>
-        ))}
-      </dl>
-
-      <div class="charts">
-        {comparisons.map(c => (
-          <figure class="chart reveal">
-            <figcaption>
-              <h3>{c.title}</h3>
-              <p>{c.unit} · {c.better} is better{benchmarks.placeholder && ' · sample data'}</p>
-            </figcaption>
-            <ol class="bars">
-              {c.rows.map(r => (
-                <li class:list={['bar-row', { 'is-us': r.system === 'TritanDB' }]} tabindex="0"
-                    aria-label={`${r.system}: ${r.label} ${c.unit}`}>
-                  <span class="bar-name">{r.system}</span>
-                  <span class="bar-track"><span class="bar" style={`--w:${r.width.toFixed(2)}%`}></span></span>
-                  <span class="bar-value">{r.label}</span>
-                  <span class="tooltip" role="tooltip">{r.system} · {r.label} {c.unit}</span>
-                </li>
-              ))}
-            </ol>
-            <details class="table-view">
-              <summary>Show as table</summary>
-              <table>
-                <thead><tr><th scope="col">System</th><th scope="col">{c.unit}</th></tr></thead>
-                <tbody>{c.rows.map(r => <tr><th scope="row">{r.system}</th><td>{r.label}</td></tr>)}</tbody>
-              </table>
-            </details>
-          </figure>
-        ))}
-      </div>
-    </section>
-
-    <section id="download" class="content-section">
-      <div class="download-section">
-        <Picture src={wood} formats={['avif', 'webp']} widths={[960, 1920]} sizes="100vw" alt="" loading="lazy" class="download-bg" />
-        <div class="container narrow">
-          <h2>Getting Started</h2>
-          <p>Embed TritanDB in Python, Node.js or Rust, or run it as a server. Follow the <a href="/docs/quickstart/">quickstart</a> to write and query your first data.</p>
-          <a href="/docs/" class="btn btn-secondary btn-lg">Read the Documentation</a>
+    <section class="fit" aria-labelledby="usage">
+      <div class="container split">
+        <div>
+          <h2 id="usage">When to use TritanDB</h2>
+          <p>An inference service can record request counts every second, then compare arrivals with completions by minute. The same pattern works for sensor logs and device metrics.</p>
+          <p>If you need joins across tables or frequently edit individual rows, SQLite or PostgreSQL may be a better fit.</p>
+        </div>
+        <div>
+          <h2>What happens after a crash?</h2>
+          <p>By default, a commit waits for the write-ahead log to sync to disk. If the inference service crashes, TritanDB replays that log when the service reopens the database, recovering the committed request counts.</p>
+          <a href="/docs/concepts/durability/#testing">How we test recovery</a>
         </div>
       </div>
     </section>
-
   </main>
-
-  <footer>
-    <div class="container">
+  <footer class="container">
+    <div class="split origins" id="paper">
+      <div>
+        <h2>From Southampton to Singapore</h2>
+        <p>TritanDB began in 2017 as a research project at the University of Southampton. The <a href={originalEngineUrl}>first implementation</a> used Kotlin. Today we’re rebuilding the engine in Rust.</p>
+        <a href={paper}>Read the original paper</a>
+      </div>
       <img src={bargate.src} width={bargate.width} height={bargate.height} alt="Southampton’s Bargate and Singapore’s Merlion" loading="lazy">
-      <p class="built-in">Built with <Icon name="heart" label="love" class="built-in-heart" /> in Southampton x Singapore</p>
-      <p class="copyright">Copyright &copy; 2017–2026 <a href="https://eugenesiow.com">eugenesiow</a>. Licensed under Apache 2.0.</p>
+    </div>
+    <div class="colophon">
+      <span>© 2017–{new Date().getFullYear()} <a href="https://eugenesiow.com">Eugene Siow</a></span>
+      <a href={`${github}/blob/${engineRef}/LICENSE`}>Apache 2.0</a>
+      <a href="https://crates.io/crates/tritan">crates.io</a>
+      <a href={engineUrl}>GitHub</a>
     </div>
   </footer>
 
-  <script>
-    const navbar = document.querySelector<HTMLElement>('.navbar')!;
-    const collapse = () => navbar.classList.toggle('top-nav-collapse', window.scrollY > 50);
-    collapse();
-    addEventListener('scroll', collapse, { passive: true });
-
-    const toggle = navbar.querySelector<HTMLButtonElement>('.navbar-toggle')!;
-    const setOpen = (open: boolean) => {
-      toggle.setAttribute('aria-expanded', String(open));
-      navbar.classList.toggle('open', open);
-    };
-    toggle.addEventListener('click', () => setOpen(!navbar.classList.contains('open')));
-    navbar.querySelectorAll('#menu a').forEach(a => a.addEventListener('click', () => setOpen(false)));
-    addEventListener('keydown', e => { if (e.key === 'Escape') setOpen(false); });
-
-    const links = new Map(
-      [...navbar.querySelectorAll<HTMLAnchorElement>('#menu a[href^="#"]')].map(a => [a.hash.slice(1), a]),
-    );
-    const spy = new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) links.forEach((a, id) => a.toggleAttribute('aria-current', id === entry.target.id));
-      }
-    }, { rootMargin: '-50% 0px -50% 0px' });
-    document.querySelectorAll('main section[id]').forEach(s => spy.observe(s));
-
-    for (const button of document.querySelectorAll<HTMLButtonElement>('button.copy')) {
-      button.addEventListener('click', async () => {
-        try {
-          await navigator.clipboard.writeText(button.dataset.copy ?? '');
-          button.textContent = 'Copied';
-        } catch {
-          button.textContent = 'Press ⌘C';
-        }
-        setTimeout(() => { button.textContent = 'Copy'; }, 2000);
-      });
-    }
-  </script>
 </body>
 </html>
 
 <style is:global>
-  /* Design tokens: one set for light and dark, chosen with light-dark(). */
   :root {
     color-scheme: light dark;
-    --sans: 'Saira Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif;
-    --ui: 'Montserrat Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif;
-    --surface: light-dark(#fff, #0f1a2e);
-    --surface-raised: light-dark(#f5f8fc, #16233b);
-    --ink: light-dark(#1b2129, #e8eef7);
-    --muted: light-dark(#4f5a69, #a7b4c6);
-    --hairline: light-dark(#e3e8ef, #26344d);
-    --link: light-dark(#2366a8, #8cc2ff);
-    --link-hover: light-dark(#0f5576, #cfe3fc);
-    --hero: light-dark(rgb(130, 184, 246), #23415f);
-    --accent: #ea2d7c; /* the logo's pink: TritanDB's bars, validated on both surfaces */
-    --context: light-dark(#aab4c2, #4d5b73);
-    --section-gap: clamp(80px, 11vw, 140px);
+    --sky: light-dark(#dcefff, #152e49);
+    --paper: light-dark(#fff, #0b1827);
+    --tint: light-dark(#f2f7fc, #101f32);
+    --ink: light-dark(#0e2541, #f1f7ff);
+    --body: light-dark(#334d64, #bfd1e3);
+    --line: light-dark(#d4e1ed, #30455a);
+    --link: light-dark(#125c99, #86cbff);
+    --pink: light-dark(#bf165e, #ff79ae);
+    --display: 'Saira Variable', system-ui, sans-serif;
+    --mono: ui-monospace, 'SFMono-Regular', Consolas, monospace;
+    --space: clamp(3rem, 7vw, 5.5rem);
   }
-  @view-transition { navigation: auto; }
-
-  *, *::before, *::after { box-sizing: border-box; }
-  html { scroll-padding-top: 64px; -webkit-text-size-adjust: 100%; }
-  @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+  * { box-sizing: border-box; }
   body {
     margin: 0;
-    font-family: var(--sans);
-    font-size: 16px;
-    line-height: 1.5;
-    color: var(--ink);
-    background-color: var(--surface);
-    -webkit-font-smoothing: antialiased;
+    font: 1.0625rem/1.65 system-ui, sans-serif;
+    background: var(--paper);
+    color: var(--body);
   }
-  h1, h2, h3, h4 {
-    margin: 0 0 24px;
-    text-transform: uppercase;
-    font-family: var(--sans);
-    font-weight: 700;
-    letter-spacing: 1px;
-    line-height: 1.1;
-    text-wrap: balance;
+  .container { width: min(1080px, 100% - clamp(2.5rem, 9vw, 7rem)); margin-inline: auto; }
+  .split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; align-items: center; }
+  .split > * { min-width: 0; }
+  @media (min-width: 54rem) {
+    .split { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(3rem, 6vw, 5rem); }
   }
-  h2 { font-size: clamp(28px, 3.5vw, 36px); }
-  h3 { font-size: 22px; }
-  p { margin: 0 0 24px; font-size: 17px; line-height: 1.6; text-wrap: pretty; }
-  @media (min-width: 768px) { p { font-size: 18px; } }
-  a { color: var(--link); text-decoration: none; transition: color 0.2s; }
-  a:hover, a:focus-visible { text-decoration: underline; color: var(--link-hover); }
-  hr { margin: 24px 0; border: 0; border-top: 1px solid var(--hairline); }
-  .light { font-weight: 400; }
-  .text-muted { color: var(--muted); }
-  .icon { width: 1em; height: 1em; vertical-align: -0.125em; }
-  .defs { position: absolute; }
-  .visually-hidden, .skip:not(:focus) {
-    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  h1, h2, h3 { margin: 0; color: var(--ink); font-family: var(--display); text-wrap: balance; }
+  .intro .split > :first-child { container-type: inline-size; }
+  h1 { font-size: clamp(1.8rem, 10.85cqi, 3.45rem); line-height: 1.06; letter-spacing: -.04em; font-weight: 650; }
+  h1 span { white-space: nowrap; }
+  h2 { font-size: clamp(1.7rem, 2.5vw, 2rem); line-height: 1.18; letter-spacing: -.025em; font-weight: 600; }
+  p { margin: 1rem 0 0; text-wrap: pretty; max-width: 65ch; }
+  a { color: var(--link); text-underline-offset: .2em; text-decoration-thickness: 1px; }
+  a:hover { text-decoration-thickness: 2px; }
+  p + a { display: inline-block; margin-top: 1rem; font-size: 1rem; font-weight: 550; }
+  :focus-visible { outline: 3px solid var(--link); outline-offset: 4px; }
+  .skip { position: absolute; inset: .5rem auto auto .5rem; padding: .6rem; background: var(--paper); z-index: 1; }
+  .skip:not(:focus) { clip-path: inset(50%); }
+  header, .intro { background: var(--sky); }
+  nav { display: flex; align-items: center; gap: clamp(1rem, 3vw, 2rem); min-height: 4.75rem; color: var(--ink); }
+  nav a { color: inherit; display: flex; align-items: center; gap: .5rem; text-decoration: none; font-size: .96rem; font-weight: 550; min-height: 44px; }
+  nav a:first-child { margin-right: auto; }
+  .short { display: none; }
+  .mark { display: flex; }
+  .mark svg { width: 20px; height: 20px; fill: currentColor; }
+  nav a:hover { text-decoration: underline; }
+  .intro { padding-block: clamp(2rem, 5vw, 4rem) var(--space); }
+  .intro p { font-size: clamp(1.0625rem, 1.5vw, 1.17rem); line-height: 1.55; margin-block: 1.35rem 1.75rem; }
+  .primary {
+    display: inline-flex; align-items: center; margin-top: 0;
+    color: #10243c; background: #ffe440; border-radius: 6px; padding: .65rem 1.15rem;
+    font-size: 1rem; font-weight: 650; gap: .75rem; text-decoration: none;
   }
-  .skip:focus { position: fixed; z-index: 2000; top: 8px; left: 8px; padding: 8px 16px; background: var(--surface); }
-  :focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
-  ::selection { background: rgba(130, 184, 246, 0.4); }
-
-  .container { margin-inline: auto; padding-inline: 20px; width: 100%; max-width: 1170px; }
-  .narrow { max-width: 760px; margin-inline: auto; }
-  section, footer { text-align: center; }
-  .content-section { padding-top: var(--section-gap); }
-
-  /* Navbar: transparent over the hero, frosted glass once scrolled. */
-  .navbar {
-    position: fixed; inset: 0 0 auto; z-index: 1030;
-    text-transform: uppercase;
-    font-family: var(--ui);
-    background-color: color-mix(in srgb, var(--hero) 75%, transparent);
-    backdrop-filter: blur(12px) saturate(140%);
-    -webkit-backdrop-filter: blur(12px) saturate(140%);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.25);
-    view-transition-name: navbar;
+  .primary span { font-size: 1.25rem; line-height: 1; }
+  .primary:hover { background: #ffda00; }
+  .fit { background: var(--tint); padding-block: var(--space); }
+  .fit .split { align-items: start; }
+  .origins { padding-block: var(--space); }
+  .origins img { display: block; margin-inline: auto; max-width: 100%; height: auto; }
+  .colophon { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1.5rem; padding-block: 1.5rem; border-top: 1px solid var(--line); font-size: .9rem; }
+  .colophon span { margin-right: auto; }
+  .colophon a { color: inherit; }
+  @media (max-width: 53.99rem) {
+    .container { max-width: 40rem; }
+    .intro .split { gap: 2.5rem; }
   }
-  .navbar a { color: #fff; }
-  .navbar a:hover, .navbar a:focus-visible { color: rgba(255, 255, 255, 0.8); text-decoration: none; }
-  .navbar-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; min-height: 56px; }
-  .navbar-brand { display: inline-flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 700; letter-spacing: 1px; view-transition-name: brand; }
-  .navbar-toggle {
-    padding: 8px 12px; border: 1px solid rgba(255, 255, 255, 0.4); border-radius: 999px;
-    font: inherit; font-size: 12px; text-transform: uppercase; color: #fff; background: transparent; cursor: pointer;
+  @media (max-width: 33rem) {
+    nav { min-height: 4rem; }
+    .long { display: none; }
+    .short { display: inline; }
+    .github span:not(.mark) { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+    .github { min-width: 28px; justify-content: center; }
+    .primary { padding-inline: .9rem; }
+    .colophon span { width: 100%; }
   }
-  .nav { display: none; flex-basis: 100%; margin: 0; padding: 8px 0 12px; list-style: none; }
-  .navbar.open .nav { display: block; }
-  .nav a { display: block; padding: 10px 14px; border-radius: 999px; font-size: 13px; letter-spacing: 1px; transition: background 0.2s; }
-  .nav a[aria-current] { background-color: rgba(255, 255, 255, 0.18); }
-  .menu-icon { font-size: 1.35em; }
-  @media (min-width: 768px) {
-    .navbar {
-      padding: 14px 0; border-bottom-color: transparent; background-color: transparent;
-      backdrop-filter: none; -webkit-backdrop-filter: none;
-      transition: background-color 0.4s, padding 0.4s, border-color 0.4s;
-    }
-    .navbar.top-nav-collapse {
-      padding: 0;
-      background-color: color-mix(in srgb, var(--hero) 72%, transparent);
-      backdrop-filter: blur(12px) saturate(140%);
-      -webkit-backdrop-filter: blur(12px) saturate(140%);
-      border-bottom-color: rgba(255, 255, 255, 0.25);
-    }
-    .navbar-toggle { display: none; }
-    .nav { display: flex; gap: 2px; flex-basis: auto; padding: 0; }
-    .nav .menu-icon { padding-block: 7px; }
-  }
-
-  /* Hero: the original's centred logo and tagline, now with the product in view. */
-  .intro { display: grid; place-items: center; min-height: 100svh; padding: 110px 0 72px; color: #fff; background-color: var(--hero); text-align: center; }
-  .intro-body { min-width: 0; width: 100%; } /* let the code card scroll instead of widening the page */
-  .intro .brand-heading { margin-bottom: 24px; }
-  .intro .brand-heading svg { width: clamp(110px, 14vw, 150px); height: auto; }
-  .intro .intro-text { font-size: clamp(19px, 2.2vw, 26px); line-height: 1.5; margin-bottom: 32px; }
-  .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-bottom: 48px; }
-  .code-card {
-    max-width: 900px; margin: 0 auto; text-align: left;
-    border-radius: 14px; overflow: hidden;
-    background: #0f1a2e;
-    box-shadow: 0 24px 60px -20px rgba(15, 26, 46, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08);
-  }
-  .code-card figcaption {
-    display: flex; align-items: center; gap: 12px; padding: 10px 14px;
-    font-family: var(--ui); font-size: 12px; letter-spacing: 1px; color: #9fb0c8;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  }
-  .dots { display: inline-flex; gap: 6px; }
-  .dots i { width: 10px; height: 10px; border-radius: 50%; background: #01b0ec; }
-  .dots i:nth-child(2) { background: #ea2d7c; }
-  .dots i:nth-child(3) { background: #2c3d80; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
-  .code-card .copy { margin-left: auto; }
-  .code-card pre { margin: 0; padding: 18px 20px; overflow-x: auto; font-size: 13px; line-height: 1.65; background: transparent !important; }
-
-  .copy {
-    padding: 4px 12px; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 999px;
-    font: 500 11px/1.6 var(--ui); letter-spacing: 1px; text-transform: uppercase;
-    color: inherit; background: rgba(255, 255, 255, 0.06); cursor: pointer;
-  }
-  .copy:hover { background: rgba(255, 255, 255, 0.14); }
-
-  /* Buttons */
-  .btn {
-    display: inline-flex; align-items: center; gap: 8px;
-    font-family: var(--ui); font-weight: 500; text-align: center;
-    border: 1px solid transparent; border-radius: 8px;
-    transition: transform 0.2s, box-shadow 0.2s, background-color 0.2s;
-  }
-  .btn:hover, .btn:focus-visible { text-decoration: none; transform: translateY(-1px); }
-  .btn-lg { padding: 12px 24px; font-size: 16px; }
-  .btn.btn-secondary { background-color: #fef410; box-shadow: 0 4px 0 0 #dad101; color: #303e47; }
-  .btn.btn-secondary:hover, .btn.btn-secondary:focus-visible { color: #303e47; box-shadow: 0 5px 0 0 #dad101; }
-  .btn-ghost { border-color: rgba(255, 255, 255, 0.7); color: #fff; }
-  .btn-ghost:hover, .btn-ghost:focus-visible { color: #fff; background: rgba(255, 255, 255, 0.12); }
-
-  /* Features: the original 2×2 grid, as soft cards. */
-  .feature-grid { display: grid; gap: 20px; }
-  @media (min-width: 900px) { .feature-grid { grid-template-columns: 1fr 1fr; } }
-  .feature-item {
-    padding: 36px 32px 12px; border-radius: 16px; background: var(--surface-raised);
-    transition: transform 0.25s, box-shadow 0.25s;
-  }
-  .feature-item:hover { transform: translateY(-2px); box-shadow: 0 16px 40px -24px rgba(15, 26, 46, 0.45); }
-  .feature-item .icon { display: block; width: auto; height: 56px; margin: 0 auto 20px; }
-  .feature-item h3 { margin-bottom: 12px; }
-  .features > hr { margin-top: 48px; }
-
-  /* Benchmarks */
-  .badge {
-    display: inline-block; margin-bottom: 16px; padding: 4px 12px; border-radius: 999px;
-    font: 600 12px/1.6 var(--ui); letter-spacing: 1px; text-transform: uppercase;
-    color: light-dark(#8a4b00, #ffc76b); background: light-dark(#fff3d6, #3a2a0c);
-  }
-  .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin: 16px 0 24px; }
-  @media (min-width: 900px) { .tiles { grid-template-columns: repeat(4, 1fr); } }
-  .tile { padding: 22px 16px; border-radius: 16px; background: var(--surface-raised); }
-  .tile dt { font: 500 12px/1.4 var(--ui); letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
-  .tile dd { margin: 8px 0 0; }
-  .tile-value { font-size: clamp(30px, 4vw, 44px); font-weight: 700; line-height: 1; }
-  .tile-unit { font-size: 15px; color: var(--muted); }
-
-  .charts { display: grid; gap: 16px; margin-bottom: 8px; text-align: left; }
-  @media (min-width: 900px) { .charts { grid-template-columns: repeat(3, 1fr); } }
-  .chart { margin: 0; padding: 22px 20px 14px; border-radius: 16px; background: var(--surface-raised); }
-  .chart h3 { margin-bottom: 4px; font-size: 17px; }
-  .chart figcaption p { margin-bottom: 18px; font-size: 13px; color: var(--muted); }
-  .bars { display: grid; gap: 10px; margin: 0 0 12px; padding: 0; list-style: none; }
-  .bar-row {
-    position: relative; display: grid; grid-template-columns: 88px 1fr auto; align-items: center; gap: 10px;
-    padding: 2px 0; border-radius: 6px; font-size: 14px; outline-offset: 3px;
-  }
-  .bar-name { color: var(--muted); white-space: nowrap; }
-  .is-us .bar-name { color: var(--ink); font-weight: 700; }
-  .bar-track { height: 18px; border-left: 1px solid var(--hairline); }
-  .bar { display: block; width: var(--w); height: 100%; border-radius: 0 4px 4px 0; background: var(--context); transition: filter 0.15s; }
-  .is-us .bar { background: var(--accent); }
-  .bar-value { min-width: 3.2em; font-variant-numeric: tabular-nums; color: var(--ink); text-align: right; }
-  .bar-row:is(:hover, :focus-visible) .bar { filter: brightness(1.12); }
-  .tooltip {
-    position: absolute; left: 50%; bottom: calc(100% + 6px); z-index: 1; translate: -50% 4px;
-    padding: 4px 10px; border-radius: 6px; white-space: nowrap; pointer-events: none;
-    font: 500 12px/1.6 var(--ui); color: var(--surface); background: var(--ink);
-    opacity: 0; transition: opacity 0.15s, translate 0.15s;
-  }
-  .bar-row:is(:hover, :focus-visible) .tooltip { opacity: 1; translate: -50% 0; }
-  .table-view summary { font: 500 12px/1.6 var(--ui); letter-spacing: 1px; text-transform: uppercase; color: var(--muted); cursor: pointer; }
-  .table-view table { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 14px; }
-  .table-view :is(th, td) { padding: 4px 0; border-bottom: 1px solid var(--hairline); text-align: left; }
-  .table-view td { text-align: right; font-variant-numeric: tabular-nums; }
-
-  /* Getting started: the original wood band. */
-  .download-section { position: relative; isolation: isolate; padding: clamp(56px, 8vw, 100px) 0; color: light-dark(#666, #b4c0d0); }
-  .download-section h2 { color: light-dark(#888, #e8eef7); }
-  .download-bg, .download-bg img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; }
-  .download-section::before { content: ''; position: absolute; inset: 0; z-index: -1; background: light-dark(transparent, rgba(15, 26, 46, 0.93)); }
-
-  /* Footer */
-  footer { padding: 72px 0 48px; }
-  footer img { max-width: 100%; height: auto; }
-  footer p { margin: 0; }
-  .built-in { margin: 16px 0 20px; font-size: 18px; font-weight: 700; letter-spacing: 1px; color: light-dark(#0f5576, #8cc2ff); }
-  .built-in-heart { color: #f27c00; }
-  .copyright { font-size: 14px; font-family: var(--ui); color: var(--muted); }
-
-  /* Scroll reveal, where supported and wanted. */
-  @media (prefers-reduced-motion: no-preference) {
-    @supports (animation-timeline: view()) {
-      .reveal { animation: reveal linear both; animation-timeline: view(); animation-range: entry 0% entry 35%; }
-    }
-  }
-  @keyframes reveal { from { opacity: 0; transform: translateY(24px); } }
-  @media (prefers-reduced-motion: reduce) { *, ::view-transition-group(*) { transition: none !important; animation: none !important; } }
 </style>

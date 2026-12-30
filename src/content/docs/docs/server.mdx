@@ -1,0 +1,61 @@
+---
+title: Server
+description: HTTP interfaces in development for the TritanDB server.
+---
+
+import { Code } from '@astrojs/starlight/components';
+import { inferenceSQL } from '../../../data/inference';
+
+:::note[In development]
+The server API may change. To use the embedded Rust library, follow the [quickstart](/docs/quickstart/).
+:::
+
+The server runs the same engine as the library. It adds an HTTP API for data ingestion and queries. It is one static binary.
+
+## Write data
+
+| Protocol | Use it with |
+|---|---|
+| InfluxDB line protocol | Telegraf, InfluxDB clients and agents |
+| Prometheus remote write 1.0 and 2.0 | Prometheus, Grafana Agent and other Prometheus-compatible collectors |
+
+When the ingestion queue is full, the server returns HTTP 429. Clients then wait and send again.
+
+## Query data
+
+| Endpoint | Query language | Formats |
+|---|---|---|
+| `/api/v1/query`, `/api/v1/query_range` | PromQL | Prometheus JSON |
+| `/api/v1/series`, `/api/v1/labels` | series and label lookup | Prometheus JSON |
+| `/api/v1/sql` | SQL for time series | JSON, JSON Lines, CSV, Apache Arrow |
+
+Grafana can use the server as a Prometheus data source.
+
+The SQL endpoint supports `SELECT`, `WHERE` on time and tags, `GROUP BY time_bucket`, aggregates and fill.
+
+Results stream in batches of approximately 1 MB. If the client disconnects, the server stops the query.
+
+## Inference example
+
+The [Rust quickstart](/docs/quickstart/) covers the minute starting at 14:06 UTC. Here you'll query all 21 minutes, from 14:00 through 14:20 on 1 January 2026.
+
+<a href="/examples/inference.txt" download="inference.txt">Download inference.txt</a> for the `llama` model. Each line records the requests received and completed in one second. The timestamps are Unix seconds, so the write URL specifies `precision=s`.
+
+With a development server listening on `localhost:8086`, write the samples from the directory containing the file.
+
+```sh frame="none"
+curl 'http://localhost:8086/write?precision=s' --data-binary @inference.txt
+```
+
+Sum both counts by minute to see when the service falls behind.
+
+<Code code={`curl 'http://localhost:8086/api/v1/sql?format=csv' \\
+  -H 'Content-Type: text/plain' --data-binary @- <<'SQL'
+${inferenceSQL}
+SQL`} lang="sh" frame="none" />
+
+The 14:06 UTC row should match the quickstart with 720 requests received and 600 completed. [Track the backlog](/docs/guides/query/#track-the-request-backlog) to see when the service starts catching up.
+
+## Monitor
+
+The server shows its own metrics at `/metrics`, in Prometheus format.
