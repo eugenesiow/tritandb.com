@@ -12,6 +12,7 @@ const watchSources = {
   name: 'tritandb:watch-sources',
   hooks: {
     'astro:server:setup': ({ server, logger }) => {
+      if (!synced.dirs.length) return;
       let timer;
       server.watcher.add(synced.dirs);
       server.watcher.on('all', (_, path) => {
@@ -44,7 +45,9 @@ export default defineConfig({
       components: { SiteTitle: './src/components/docs/SiteTitle.astro' },
       sidebar: [
         { label: 'Overview', slug: 'docs' },
-        { label: 'Quickstart', slug: 'docs/quickstart' },
+        { label: 'Rust quickstart', slug: 'docs/quickstart' },
+        { label: 'Python', slug: 'docs/python' },
+        { label: 'Server', slug: 'docs/server' },
         {
           label: 'Guides',
           items: ['docs/guides/data-model', 'docs/guides/write', 'docs/guides/query', 'docs/guides/configure'],
@@ -53,7 +56,6 @@ export default defineConfig({
           label: 'Concepts',
           items: ['docs/concepts/storage', 'docs/concepts/compression', 'docs/concepts/durability'],
         },
-        { label: 'Server (in development)', slug: 'docs/server' },
         { label: 'Reference', items: synced.engine },
         ...(synced.legacy.length ? [{ label: 'Original TritanDB (2017)', collapsed: true, items: synced.legacy }] : []),
       ],

@@ -11,6 +11,8 @@ Can an inference service keep up with incoming requests? You'll write 60 one-sec
 
 ## Create a Rust project
 
+Use Rust 1.89 or newer. Check your version with `rustc --version`.
+
 <Code code={`cargo new inference\ncd inference\n${addCrate}`} lang="sh" frame="none" />
 
 ## Record one minute of traffic
@@ -38,5 +40,6 @@ You can run the program again. It reuses the table, and TritanDB [merges points]
 
 ## Next steps
 
+- [Write a whole minute in columns](/docs/guides/write/#write-columns).
 - [See how TritanDB handles late samples](/docs/guides/write/#write-data-out-of-order).
 - [Track the backlog over 21 minutes](/docs/guides/query/#track-the-request-backlog).

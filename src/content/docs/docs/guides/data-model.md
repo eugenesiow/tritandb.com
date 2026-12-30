@@ -9,7 +9,7 @@ A database is one directory. Open it with `Db::open`. If the directory is empty,
 
 The timestamp precision of a database is set when you create it. It can be seconds, milliseconds, microseconds or nanoseconds. The default is milliseconds. You cannot change the precision later.
 
-The [quickstart](/docs/quickstart/) opens `data/` and uses milliseconds. A `Db` handle is cheap to clone. You can share it between threads.
+The [quickstart](/docs/quickstart/) opens `data/` and uses milliseconds. Clone the `Db` handle to share it between threads. Opening the same directory again can return `Error::Locked`. See [directory locking](/docs/concepts/storage/#directory-locking).
 
 ## Table
 

@@ -1,6 +1,6 @@
 ---
 title: Configure
-description: The options of a TritanDB database and their default values.
+description: Configure retention, durability, memory and compaction in a TritanDB database.
 ---
 
 Set options when you open a database. For a service that keeps 30 days of request counts, set `retention_days` and leave the other options at their defaults.
@@ -27,3 +27,11 @@ Only `precision` is stored in the database. You set the other options each time 
 | `checkpoint_bytes` | 64 MiB | Log size that starts a checkpoint. Smaller values give faster recovery. |
 | `cache_bytes` | 64 MiB | Memory for decoded blocks. |
 | `retention_days` | none | Number of whole UTC days to keep. `None` keeps all data. |
+| `compaction` | `CompactionMode::Auto` | Check eligible days at checkpoints and on close. Use `CompactionMode::Manual` to schedule the work yourself. |
+| `compaction_quiet` | 60 s | Wait this long after the last write to a closed day before compacting it at a checkpoint. Zero disables the wait. |
+
+## Schedule compaction
+
+Automatic [compaction](/docs/concepts/storage/#compaction) runs on the thread that performs the checkpoint. When importing historical traffic, the quiet period keeps TritanDB from rewriting a day while samples are still arriving. Closing the database in automatic mode skips that wait.
+
+For control over when the work runs, set `compaction: CompactionMode::Manual`. Call `db.compact()?` to compact eligible days immediately or `db.compact_range(start, end)?` to target closed days in a time range. The [HTTP server](/docs/server/#compaction) schedules compaction on a background thread.

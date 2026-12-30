@@ -69,7 +69,8 @@ function locate(name) {
   const lastUpdated = file => {
     try { return git(gitDir, 'log', '-1', '--format=%cI', rev, '--', file) || undefined; } catch { return undefined; }
   };
-  return { name, dir, ref, sha, date, repo: source.repo, lastUpdated };
+  // Sync replaces cached exports and clones. Watching them would trigger another sync.
+  return { name, dir, watchDir: dir === cache ? undefined : dir, ref, sha, date, repo: source.repo, lastUpdated };
 }
 
 const read = (src, file) => {
@@ -438,7 +439,7 @@ export function syncContent() {
   for (const warning of warnings) console.warn('[sync] ' + warning);
   const short = s => s.sha ? s.sha.slice(0, 7) : 'no git';
   console.log(`[sync] engine ${short(engineSrc)}${docsSrc ? `, docs ${short(docsSrc)}` : ''} → src/content/docs/docs/reference/`);
-  return { engine: engine.sidebar, legacy: legacy.sidebar, dirs: [engineSrc.dir, docsSrc?.dir].filter(Boolean) };
+  return { engine: engine.sidebar, legacy: legacy.sidebar, dirs: [engineSrc.watchDir, docsSrc?.watchDir].filter(Boolean) };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) syncContent();
