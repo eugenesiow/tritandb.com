@@ -70,7 +70,8 @@ The first deploy from `master` attaches `tritandb.com` and creates its DNS recor
 - **SSL/TLS → Edge Certificates:** turn on "Always Use HTTPS".
 
 - **Releases.** Set `release` in `site.config.mjs` to the latest published Rust tag for the
-  changelog link. The Rust, Python and Server tabs share their install commands with the guides.
+  changelog link, and `pythonRelease` to the latest Python version on PyPI.
+  The Rust, Python and Server tabs share their install commands with the guides.
   The reference follows the engine’s `master` branch and can include unreleased APIs.
 - **Redeploy when the engine changes.** Create a deploy hook (Settings → Builds → Deploy Hooks) for
   `master`. Store its URL as a secret in tritandb-kt, and add a workflow that sends a POST to it on

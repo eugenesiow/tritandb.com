@@ -4,12 +4,14 @@ description: Install TritanDB for Python and query inference traffic with pandas
 ---
 
 import { Code } from '@astrojs/starlight/components';
-import { installPython } from '../../../../site.config.mjs';
+import { installPython, pythonPackage, pythonRelease } from '../../../../site.config.mjs';
 import { pythonExample } from '../../../data/inference';
 
 The Python bindings run TritanDB inside your process. The package is called `tritandb` and the import is `tritan`.
 
 ## Install
+
+Version {pythonRelease} is available on <a href={pythonPackage}>PyPI</a>.
 
 Use CPython 3.10 or newer. In a virtual environment, install TritanDB with the pandas extra for the example below. This also installs PyArrow.
 
