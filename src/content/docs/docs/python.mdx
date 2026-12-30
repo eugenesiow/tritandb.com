@@ -19,7 +19,7 @@ Use CPython 3.10 or newer. In a virtual environment, install TritanDB with the p
 
 If you only need Python tuples, use `pip install tritandb` and call `fetchall()`.
 
-Prebuilt wheels are available for Linux and macOS on x86-64 and ARM64. If pip needs to build from source, it requires Rust 1.89 or newer.
+Prebuilt wheels are available for Linux (glibc and musl) and macOS on x86-64 and ARM64, including free-threaded CPython 3.14 on Linux and macOS ARM64. If pip needs to build from source, it requires Rust 1.89 or newer.
 
 ## Compare arrivals and completions
 
@@ -31,11 +31,41 @@ Save this as `traffic.py` and run `python traffic.py` in the virtual environment
 
 The seventh minute starts at 14:06 UTC. You should see 720 requests received and 600 completed, the same totals as the [Rust quickstart](/docs/quickstart/).
 
+## Write a batch
+
+To add individual observations, use a writer. This records the first second after the downloaded sample ends. The writer commits when its context exits successfully and rolls back if an exception escapes it.
+
+```python
+with tritan.connect("python-data/") as db:
+    with db.writer() as writer:
+        writer.append(
+            "inference", {"model": "llama"},
+            time="2026-01-01T14:21:00Z",
+            fields={"received": 12, "completed": 10},
+        )
+```
+
+For columnar data, `db.write` accepts pandas 2.2+, Polars and PyArrow through the Arrow stream protocol. This writes the next second from a pandas DataFrame. The `model` column becomes a tag, `time` supplies the timestamps, and the remaining columns become fields.
+
+```python
+import pandas as pd
+
+samples = pd.DataFrame({
+    "time": pd.to_datetime(["2026-01-01T14:21:01Z"], utc=True),
+    "model": ["llama"],
+    "received": [12],
+    "completed": [10],
+})
+
+with tritan.connect("python-data/") as db:
+    db.write("inference", samples, tags=["model"], time="time")
+```
+
 ## Choose a result format
 
-For Polars, run `pip install 'tritandb[polars]'` in the same environment.
+For Polars, run `pip install 'tritandb[polars]'` in the same environment. If you only need PyArrow, use `pip install 'tritandb[arrow]'`. The core package has no Python dependencies.
 
-A query returns a single-use Arrow stream. Each conversion consumes the stream, so call `db.query(q)` again to read the same result in another format. The query object `q` from the example can be reused after reopening the database.
+A query returns a single-use Arrow stream that stays readable after the database closes. Each conversion consumes the stream, so call `db.query(q)` again to read the same result in another format. The query object `q` from the example can be reused after reopening the database.
 
 ```python
 with tritan.connect("python-data/") as db:
@@ -48,7 +78,7 @@ Timestamps in the results use UTC. For time filters, use an RFC 3339 string, a t
 
 ## Use SQL
 
-You can also pass the model name separately from the SQL. This query sums completions across the full sample.
+You can also pass the model name separately from the SQL. This query sums all completions for the model.
 
 ```python
 with tritan.connect("python-data/") as db:
@@ -59,4 +89,8 @@ with tritan.connect("python-data/") as db:
     print(result.fetchall())
 ```
 
-If another process already has the directory open, `tritan.connect` can raise `tritan.LockedError`. Use the [HTTP server](/docs/server/) when several processes need the same database.
+## Threads and processes
+
+A database can be shared across threads. Calls release the GIL, so queries can run in parallel. Use a separate writer for each thread.
+
+Calling `tritan.connect` twice for the same directory in one process returns handles to the same database. If another process already has the directory open, `tritan.connect` can raise `tritan.LockedError`. Use the [HTTP server](/docs/server/) when several processes need the same database.

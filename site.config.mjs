@@ -51,7 +51,7 @@ export const enginePages = [
 export const legacyDocs = false;
 
 // Master may contain work beyond the latest published crates.
-export const release = 'v0.2.0';
+export const release = 'v0.2.1';
 export const changelog = `${github}/blob/${release}/CHANGELOG.md`;
 export const pythonRelease = '0.2.1';
 export const pythonPackage = `https://pypi.org/project/tritandb/${pythonRelease}/`;
