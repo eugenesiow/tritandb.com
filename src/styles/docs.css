@@ -1,57 +1,34 @@
-/* Starlight in the colours and type of the 2017 site: the sky-blue navbar of its scrolled state,
-   Saira headings in uppercase, Montserrat for navigation, and the logo's navy as the accent. */
 :root {
-  --sl-font: 'Saira Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif;
-  --tritan-sky: rgb(130, 184, 246);
-  --tritan-cyan: #01b0ec;
-  --tritan-pink: #ea2d7c;
-  --tritan-navy: #2c3d80;
-  --sl-color-bg-nav: var(--tritan-sky);
-  --sl-color-hairline-shade: rgba(255, 255, 255, 0.3);
-}
-:root[data-theme='light'] {
-  --sl-color-accent-low: #dcebfd;
-  --sl-color-accent: #0f5576;
-  --sl-color-accent-high: #0b3550;
-}
-:root[data-theme='dark'] {
-  --sl-color-accent-low: #10263a;
+  --sl-font: system-ui, sans-serif;
+  --sl-color-bg-nav: #152e49;
+  --sl-color-accent-low: #183757;
   --sl-color-accent: #82b8f6;
   --sl-color-accent-high: #cfe3fc;
-  --sl-color-bg-nav: #23415f;
+}
+:root[data-theme='light'] {
+  --sl-color-bg-nav: #dcefff;
+  --sl-color-accent-low: #dcebfd;
+  --sl-color-accent: #125c99;
+  --sl-color-accent-high: #0e2541;
 }
 
-@view-transition { navigation: auto; }
-header.header { view-transition-name: navbar; }
-.sl-markdown-content :is(h1, h2, h3) { text-wrap: balance; }
-
-/* Navbar */
-header.header { border-bottom-color: rgba(255, 255, 255, 0.3); }
-header.header,
-header.header :is(a, button, select, svg) { color: #fff; }
-header.header :is(starlight-theme-select, social-icons) :is(a, select, svg) { color: #fff; }
-header.header site-search button {
-  border-color: rgba(255, 255, 255, 0.5);
-  background-color: rgba(255, 255, 255, 0.15);
-  color: #fff;
+header.header { color: var(--sl-color-white); }
+header.header site-search button[data-open-modal] {
+  color: inherit;
+  background: var(--sl-color-bg);
+  border: 1px solid var(--sl-color-hairline);
 }
-header.header site-search button:hover { border-color: #fff; color: #fff; }
-header.header site-search kbd { background: rgba(0, 0, 0, 0.15); color: #fff; }
-
-/* Type */
+header.header site-search button[data-open-modal]:hover { border-color: var(--sl-color-accent); }
 .sl-markdown-content :is(h1, h2, h3, h4, h5),
 .content-panel h1 {
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  font-weight: 700;
+  font-family: 'Saira Variable', system-ui, sans-serif;
+  text-wrap: balance;
+  letter-spacing: -.025em;
+  font-weight: 600;
 }
-.content-panel h1 { color: var(--sl-color-white); }
-.sl-markdown-content :is(h2, h3) code { text-transform: none; }
-.sidebar-content,
-.right-sidebar-panel,
-.pagination-links { font-family: 'Montserrat Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif; }
-.sidebar-content .large { text-transform: uppercase; letter-spacing: 1px; font-size: var(--sl-text-sm); }
+.sl-markdown-content p { text-wrap: pretty; }
+.sl-markdown-content a { text-underline-offset: .18em; }
 
-/* GitBook's diagrams are drawn on white; keep them legible in the dark theme. */
+/* The original GitBook diagrams assume a white background. */
 :root[data-theme='dark'] .sl-markdown-content img[src*='/_astro/'] { background: #fff; border-radius: 4px; padding: 4px; }
-.sl-markdown-content math[display='block'] { overflow-x: auto; padding-block: 0.25rem; }
+.sl-markdown-content math[display='block'] { overflow-x: auto; padding-block: .25rem; }

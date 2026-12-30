@@ -2,7 +2,7 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import { syncContent } from './scripts/sync-content.mjs';
-import { github, site } from './site.config.mjs';
+import { engineUrl, site } from './site.config.mjs';
 
 // Pull the docs from their repositories before Astro reads the content collection.
 const synced = syncContent();
@@ -27,19 +27,20 @@ const watchSources = {
 
 export default defineConfig({
   site,
+  prefetch: false,
   integrations: [
     starlight({
       title: 'TritanDB',
-      description: 'TritanDB is a minimal, fast, embedded time-series database, written in Rust.',
+      description: 'TritanDB is a high-performance time-series database in Rust.',
       favicon: '/favicon.svg',
-      social: [{ icon: 'github', label: 'GitHub', href: github }],
+      social: [{ icon: 'github', label: 'GitHub', href: engineUrl }],
       editLink: { baseUrl: 'https://github.com/eugenesiow/tritandb.com/edit/master/' },
       lastUpdated: true,
       customCss: [
-        '@fontsource-variable/saira/wdth.css',
-        '@fontsource-variable/montserrat',
+        '@fontsource-variable/saira',
         './src/styles/docs.css',
       ],
+      expressiveCode: { defaultProps: { wrap: true, overridesByLang: { text: { wrap: false } } } },
       components: { SiteTitle: './src/components/docs/SiteTitle.astro' },
       sidebar: [
         { label: 'Overview', slug: 'docs' },
@@ -52,7 +53,7 @@ export default defineConfig({
           label: 'Concepts',
           items: ['docs/concepts/storage', 'docs/concepts/compression', 'docs/concepts/durability'],
         },
-        { label: 'Server', slug: 'docs/server' },
+        { label: 'Server (in development)', slug: 'docs/server' },
         { label: 'Reference', items: synced.engine },
         ...(synced.legacy.length ? [{ label: 'Original TritanDB (2017)', collapsed: true, items: synced.legacy }] : []),
       ],

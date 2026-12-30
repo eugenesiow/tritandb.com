@@ -3,6 +3,8 @@ title: Durability and recovery
 description: How TritanDB keeps data safe when the process or the machine stops.
 ---
 
+Suppose the inference service crashes just after `writer.commit()` returns in the [quickstart](/docs/quickstart/). With the default sync mode, reopening `data/` recovers all 60 samples. The minute still totals 720 requests received and 600 completed.
+
 ## The rules
 
 TritanDB follows these rules on every write:

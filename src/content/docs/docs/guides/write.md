@@ -5,18 +5,21 @@ description: Write points in atomic batches, choose durability, and remove old d
 
 ## Write a batch
 
-Get a `Writer` from the database. Add points with `append`, then call `commit`.
+The [quickstart](/docs/quickstart/) commits 60 samples together. Here are the first two seconds of that batch. The timestamp advances by 1,000 milliseconds between samples.
 
 ```rust
-let mut w = db.writer();
-w.append("weather", &[("station", "KLAS")], ts, &[Value::F64(23.4), Value::F64(5.1)])?;
-w.append("weather", &[("station", "KPHX")], ts, &[Value::F64(31.0), Value::F64(2.2)])?;
-w.commit()?;
+let start = 1_767_276_360_000;
+let tags = [("model", "llama")];
+let counts = [Value::I64(12), Value::I64(10)];
+let mut writer = db.writer();
+writer.append("inference", &tags, start, &counts)?;
+writer.append("inference", &tags, start + 1_000, &counts)?;
+writer.commit()?;
 ```
 
 A commit is atomic. All points of the batch are written, or none are. If `commit` returns an error, the points stay in the writer. You can try again or call `rollback`.
 
-Give one value for each field, in field order. Use `None` for a null value. Missing values at the end are null.
+Pass values in [table order](/docs/guides/data-model/#table). Here, 12 requests arrived and 10 finished in each second. Use `None` for a null value. Missing values at the end are null.
 
 For many points to the same series, get the series id once with `Writer::series`. Then use `append_to`.
 
@@ -34,7 +37,7 @@ Call `db.sync()` to make all committed data durable at once.
 
 ## Write data out of order
 
-You can write points in any order. TritanDB sorts them before it stores them.
+A GPU worker might report its count for 14:06:03 before 14:06:02. Write each sample with the time it was measured. TritanDB sorts the samples by timestamp before storing the block.
 
 Points for each series are kept in memory by the hour. When the newest point of a series is more than `reorder_window` past an hour, that hour is stored. The default window is 60 seconds.
 

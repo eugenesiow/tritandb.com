@@ -1,30 +1,24 @@
 ---
 title: Overview
-description: TritanDB is an embedded time-series database for Rust. It stores, compresses and queries timestamped data.
+description: Record inference traffic, query request counts by minute and recover committed data with TritanDB.
 ---
-import { CardGrid, LinkCard } from '@astrojs/starlight/components';
 
-TritanDB is a time-series database. It runs inside your Rust program as a library.
-It keeps timestamped values on disk, compresses them, and answers queries over time ranges.
+TritanDB is a time-series database written in Rust. You can embed it in your application or use the [HTTP server](/docs/server/), currently in development.
 
-## Main features
+In the [Rust quickstart](/docs/quickstart/), you'll record how many requests an inference service receives and completes each second, then calculate how far it falls behind in one minute.
 
-- **Embedded.** You open a directory and use it. There is no server to install or operate.
-- **Small.** The core uses the Rust standard library and very few other crates.
-  It does not use an async runtime.
-- **Compact.** Data is stored in compressed columns.
-  Typical sensor data uses approximately 1 byte for each value.
-- **Fast aggregates.** Each block of data has a summary of each field.
-  Many aggregate queries use only these summaries and do not decode data.
-- **Crash-safe.** All data files have checksums and do not change after they are written.
-  After a crash, the database recovers all data that it reported as durable.
-- **Portable.** It runs on Linux and macOS, on x86-64 and ARM.
+## Work with inference traffic
 
-## Start here
+- [Data model](/docs/guides/data-model/) shows how a tag identifies the model and two fields hold its request counts.
+- [Write data](/docs/guides/write/) explains how to commit a batch and handle late samples from a worker.
+- [Query data](/docs/guides/query/) compares arrivals and completions by minute for one model.
+- [Configure](/docs/guides/configure/) covers how long to keep samples and when to sync writes to disk.
+- [Server](/docs/server/#inference-example) shows how to write 21 minutes of sample traffic over HTTP and query it with SQL.
 
-<CardGrid>
-  <LinkCard title="Quickstart" href="/docs/quickstart/" description="Write data and run a query in a few lines of Rust." />
-  <LinkCard title="Data model" href="/docs/guides/data-model/" description="Tables, fields, tags, series and timestamps." />
-  <LinkCard title="Write data" href="/docs/guides/write/" description="Batches, durability, late data and retention." />
-  <LinkCard title="Query data" href="/docs/guides/query/" description="Filters, time ranges, aggregates and results." />
-</CardGrid>
+## How the engine works
+
+TritanDB groups samples into [blocks](/docs/concepts/storage/) and [compresses each column](/docs/concepts/compression/) separately. When a query covers a whole block, it can often use the stored total for completed requests.
+
+By default, a commit returns after the write-ahead log has synced to disk. Read about [durability and recovery](/docs/concepts/durability/) before changing the sync mode.
+
+The Rust library runs on Linux and macOS on x86-64 and ARM. Before version 1.0, minor releases may change the API or the on-disk format.

@@ -9,11 +9,20 @@ A database is one directory. Open it with `Db::open`. If the directory is empty,
 
 The timestamp precision of a database is set when you create it. It can be seconds, milliseconds, microseconds or nanoseconds. The default is milliseconds. You cannot change the precision later.
 
-A `Db` handle is cheap to clone. You can share it between threads.
+The [quickstart](/docs/quickstart/) opens `data/` and uses milliseconds. A `Db` handle is cheap to clone. You can share it between threads.
 
 ## Table
 
-A table has a name and an ordered list of fields. Each field has one of these types:
+The `inference` table has two integer fields. Each row records how many requests arrived and how many finished during one second. The counts start over each second.
+
+```rust
+db.create_table("inference", &[
+    ("received", ColumnType::I64),
+    ("completed", ColumnType::I64),
+])?;
+```
+
+A table has a name and an ordered list of fields. Each field has one of the following types.
 
 | Type | Values |
 |---|---|
@@ -22,22 +31,22 @@ A table has a name and an ordered list of fields. Each field has one of these ty
 | `ColumnType::Bool` | `true` or `false` |
 | `ColumnType::Str` | UTF-8 strings |
 
-```rust
-db.create_table("weather", &[("temp", ColumnType::F64), ("wind", ColumnType::F64)])?;
-```
-
 To add fields to a table, use `add_fields`. Points written before the change show the new fields as null.
 
 ## Series
 
-A series is a table plus a set of tags. A tag is a key and a value. Both are strings. For example, `station=KLAS` identifies one weather station.
+A series is a table plus a set of tags. Each tag pairs a string key with a string value. The quickstart uses one series in `inference`, tagged `model=llama`.
 
 TritanDB creates a series the first time you write to it. Tags are indexed. Queries use them to find series.
 
-Use tags for values that identify a source, such as a device or a location. Use fields for measured values.
+If two workers report counts for the same model independently, add a `worker` tag to distinguish them. Otherwise their samples for the same second share a series and timestamp and will merge.
 
 ## Point
 
-A point is one timestamp and one value for each field of the table. A value can be null.
+A point has a timestamp and one value per field. A value can be null. At 14:06:00 UTC on 1 January 2026, the first point in the quickstart has these values.
+
+| Timestamp (ms) | Model tag | Received | Completed |
+|---|---|---:|---:|
+| `1767276360000` | `llama` | 12 | 10 |
 
 If you write a point with the same series and timestamp as an existing point, TritanDB merges the two. For each field, the last non-null value wins. A null value does not delete an existing value.

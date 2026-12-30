@@ -1,28 +1,31 @@
 # tritandb.com
 
-The TritanDB website: the original 2017 design, rebuilt on Astro 7 and Starlight, with
-documentation pulled at build time from the projects it documents.
+The TritanDB website uses Astro 7 and Starlight. It keeps the 2017 logo and skyline and
+pulls the Rust reference from the engine at build time. The homepage and guides use the same inference traffic.
 
 ```sh
 npm install
 npm run dev      # http://localhost:4321, re-syncs when a source repository changes
 npm run check    # build to dist/, then verify every link, image and anchor
+npm run check:quickstart  # run the Rust example twice in a temporary project (requires Cargo)
 ```
 
 Node 22.12 or newer. The output in `dist/` is static: no server, no client framework, no third-party
-requests. Fonts are self-hosted, icons inlined, math rendered to MathML and images converted to
-AVIF/WebP at build time.
+requests. The site self-hosts Saira for headings and uses system fonts for prose and code.
+Astro renders the diagrams and syntax highlighting at build time.
 
 ## Where the content comes from
 
 | Path | Source |
 |---|---|
 | `src/pages/index.astro` | The home page, written here. |
-| `src/data/clients.ts` | The hero's tabs: install and use TritanDB from Python, Node.js, the server and Rust. The Rust tab shows the first example in `crates/tritan/src/lib.rs` (compiled by `cargo test`). The other clients are not built yet, so their snippets are designs that mirror the Rust API. The build warns while any client has `available: false`. |
-| `src/data/benchmarks.ts` | **Placeholder** benchmark figures for the home page, labelled on the page as sample data. The build warns until `placeholder` is `false`. Replace them with measured results, and name the real systems, before launch. |
-| `src/content/docs/docs/` | The guides and concept pages, written here in ASD-STE100 style: short sentences, active voice, one topic per paragraph. They describe the released product, not the plan. |
-| `/docs/quickstart/` | Its example is the first doctest of `crates/tritan/src/lib.rs`, with the hidden `fn main` shown, so it compiles as written. |
-| `/docs/reference/*` | Generated from [tritandb-kt](https://github.com/eugenesiow/tritandb-kt) at `rebuild/m0`: each crate's `//!` documentation. |
+| `src/components/ClientTabs.astro` | The homepage shows the same inference query in Rust, planned Python and Node.js clients, and the development server. Only the Rust tab offers an installation command. |
+| `src/data/clients.ts` | The four query snippets use one-minute sums of received and completed requests. |
+| `src/data/inference.ts` | The homepage Server tab and server guide share the same SQL. The build expands the sample minute totals into per-second counts at `/examples/inference.txt`. |
+| `src/components/HowItWorks.astro` | Diagrams of late writes, timestamp compression and summary reads. The timestamp size comes from the encoded vector in `tritan-codec/src/int.rs`, excluding block metadata. |
+| `src/content/docs/docs/` | Guides and concepts written here. The server page describes work in development. |
+| `src/data/quickstart.rs` | The Rust quickstart writes the 60 samples from 14:06 UTC. The page imports this program verbatim. Run `npm run check:quickstart` to check the published crate and the totals after a repeat run. |
+| `/docs/reference/*` | Generated from [tritandb-kt](https://github.com/eugenesiow/tritandb-kt) at `rebuild/m0`: each crate's `//!` documentation. The site links to the inference quickstart in place of the embedded weather example. |
 | `/docs/v1/*` | Off (`legacyDocs = false` in `site.config.mjs`). When on: every page of [tritandb-docs](https://github.com/eugenesiow/tritandb-docs), in the order of its `SUMMARY.md`. |
 
 `scripts/sync-content.mjs` runs from `astro.config.mjs` on every `dev` and `build`. It writes the
@@ -66,9 +69,9 @@ The first deploy from `master` attaches `tritandb.com` and creates its DNS recor
   template "Redirect from WWW to root" (301, keeps the path and query).
 - **SSL/TLS → Edge Certificates:** turn on "Always Use HTTPS".
 
-- **Before launch:** publish the crate (the quickstart says `cargo add tritan`), and remove the
-  "Not yet released" note from `server.md` when the server ships. Update each client in
-  `src/data/clients.ts` to its real API and package name when it ships.
+- **Releases.** The homepage and quickstart share the install command in `site.config.mjs`.
+  Update the server page and sidebar label together when the server ships. Future benchmark
+  results should link to a reproducible workload, hardware and durability settings.
 - **Follow the engine.** The build clones `rebuild/m0` of tritandb-kt. Point `site.config.mjs` at
   `master` once the rebuild lands there.
 - **Redeploy when the engine changes.** Create a deploy hook (Settings → Builds → Deploy Hooks) for

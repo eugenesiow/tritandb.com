@@ -1,0 +1,34 @@
+// Illustrative counts per minute, not database benchmarks. The service catches
+// up during the second half of the trace. Both series total the same number.
+const counts = [
+  [310, 310], [365, 365], [320, 320], [415, 415], [400, 400],
+  [505, 505], [720, 600], [880, 620], [840, 610], [1080, 630],
+  [940, 620], [820, 630], [705, 615], [620, 620], [450, 610],
+  [350, 620], [390, 630], [280, 610], [300, 620], [270, 610],
+  [340, 340],
+];
+
+const start = Date.parse('2026-01-01T14:00:00Z');
+const atMinute = (i: number) => new Date(start + i * 60_000).toISOString().replace('.000Z', 'Z');
+
+export const inferenceSQL = `SELECT time_bucket('1m', time) AS minute,
+       sum(received), sum(completed)
+FROM inference
+WHERE model = 'llama'
+  AND time >= '${atMinute(0)}'
+  AND time <  '${atMinute(counts.length)}'
+GROUP BY minute`;
+
+// Distribute each total over 60 integer observations. The line protocol uses
+// counts for each second, not cumulative counters. Only the download needs them.
+export function lineProtocol() {
+  const share = (total: number, s: number) =>
+    Math.floor(total * (s + 1) / 60) - Math.floor(total * s / 60);
+
+  return counts.flatMap(([received, completed], i) =>
+    Array.from({ length: 60 }, (_, s) => {
+      const ts = start / 1000 + i * 60 + s;
+      return `inference,model=llama received=${share(received, s)}i,completed=${share(completed, s)}i ${ts}`;
+    })
+  ).join('\n') + '\n';
+}

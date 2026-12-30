@@ -7,7 +7,7 @@ import { join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import GithubSlugger from 'github-slugger';
 import katex from 'katex';
-import { enginePages, legacyBanner, legacyDocs, quickstart, sources } from '../site.config.mjs';
+import { enginePages, legacyBanner, legacyDocs, sources } from '../site.config.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const contentDir = join(root, 'src/content/docs/docs');
@@ -267,27 +267,6 @@ function describeCrate(description, doc) {
   return [description && !same ? `*${description}*` : '', doc];
 }
 
-/**
- * The first Rust example of a file's `//!` docs as a complete program: rustdoc hides the
- * `fn main` wrapper with `# ` lines, which a reader who copies the example needs.
- */
-function runnableExample(source) {
-  const doc = source.split('\n').filter(l => l.startsWith('//!')).map(l => l.replace(/^\/\/! ?/, ''));
-  const start = doc.findIndex(l => /^```(rust|no_run|ignore|should_panic)?(,.*)?$/.test(l));
-  if (start < 0) return undefined;
-  const end = doc.findIndex((l, i) => i > start && l.startsWith('```'));
-  const out = [];
-  let depth = 0;
-  for (const line of doc.slice(start + 1, end)) {
-    const hidden = line.match(/^\s*# ?(.*)$/);
-    const text = hidden ? hidden[1] : line;
-    if (hidden && /^\}\s*$/.test(text)) depth--;
-    out.push(text && '    '.repeat(depth) + text);
-    if (hidden && /\{\s*$/.test(text)) depth++;
-  }
-  return out.join('\n').trim();
-}
-
 function cratesPage(spec, src) {
   if (!existsSync(join(src.dir, spec.crates))) {
     throw new Error(`[sync] ${src.name}: no ${spec.crates}/ directory in ${src.dir}. Update site.config.mjs.`);
@@ -296,15 +275,21 @@ function cratesPage(spec, src) {
     .filter(name => existsSync(join(src.dir, spec.crates, name, 'src/lib.rs')));
   const rank = name => (spec.order.includes(name) ? spec.order.indexOf(name) : spec.order.length);
   dirs.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
-  const intro =
-    'Each section below is the crate’s own documentation from its `src/lib.rs`, ' +
-    'so it changes with the code. The Rust examples are compiled and run by `cargo test`.';
+  const intro = 'These API notes come from each crate’s `src/lib.rs`. Follow the source links for the full Rust documentation.';
   const body = dirs.map(name => {
     const base = posix.join(spec.crates, name);
     const description = read(src, posix.join(base, 'Cargo.toml')).match(/^description\s*=\s*"(.*)"/m)?.[1];
+    let doc = rustdoc(read(src, posix.join(base, 'src/lib.rs')));
+    // Keep the crate's API notes, but point its introductory example at the site's runnable program.
+    if (name === 'tritan') {
+      doc = doc.replace(/^```rust\n[\s\S]*?^```$/m, block =>
+        block.includes('db.create_table("weather"')
+          ? 'See the <a href="/docs/quickstart/">Rust quickstart</a> to write and query inference request counts.'
+          : block);
+    }
     return [
       `## \`${name}\``,
-      ...describeCrate(description, rustdoc(read(src, posix.join(base, 'src/lib.rs')))),
+      ...describeCrate(description, doc),
       `[Source](${src.repo}/tree/${src.ref}/${base})`,
     ].filter(Boolean).join('\n\n');
   });
@@ -383,12 +368,10 @@ function syncEngine(src, warnings) {
   const ctx = { src, wiki, warnings, out: sections.engine.out, pages: new Map(pages.filter(p => p.file).map(p => [p.file, p])) };
   writePages('engine', src, pages, ctx);
 
-  const example = quickstart && runnableExample(read(src, quickstart));
-  if (quickstart && !example) throw new Error(`[sync] engine: no Rust example in the //! docs of ${quickstart}`);
   const version = read(src, 'Cargo.toml').match(/^\[workspace\.package\][\s\S]*?^version\s*=\s*"([^"]+)"/m)?.[1];
   return {
     sidebar: pages.map(p => ({ label: p.title, slug: pageSlug('engine', p.slug) })),
-    data: { repo: src.repo, ref: src.ref, sha: src.sha, date: src.date, version, quickstart: example },
+    data: { repo: src.repo, ref: src.ref, sha: src.sha, date: src.date, version },
   };
 }
 
@@ -454,7 +437,7 @@ export function syncContent() {
   writeFileSync(join(generatedDir, 'sources.json'), JSON.stringify({ engine: engine.data, docs: legacy.data }, null, 2) + '\n');
   for (const warning of warnings) console.warn('[sync] ' + warning);
   const short = s => s.sha ? s.sha.slice(0, 7) : 'no git';
-  console.log(`[sync] engine ${short(engineSrc)}${docsSrc ? ` · docs ${short(docsSrc)}` : ''} → src/content/docs/docs/reference/`);
+  console.log(`[sync] engine ${short(engineSrc)}${docsSrc ? `, docs ${short(docsSrc)}` : ''} → src/content/docs/docs/reference/`);
   return { engine: engine.sidebar, legacy: legacy.sidebar, dirs: [engineSrc.dir, docsSrc?.dir].filter(Boolean) };
 }
 
