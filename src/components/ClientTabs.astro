@@ -19,7 +19,7 @@ import { clients } from '../data/clients';
           {'install' in client ? (
             <>
               <code id={`status-${client.id}`}>{client.install}</code>
-              <button type="button" class="copy" hidden aria-label="Copy Rust install command">
+              <button type="button" class="copy" hidden aria-label={`Copy ${client.label} install command`}>
                 <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
                   <rect x="7" y="7" width="10" height="11" rx="1.5" />
                   <path d="M4 13H2.5V2H13v2.5" />
@@ -28,13 +28,12 @@ import { clients } from '../data/clients';
               </button>
             </>
           ) : (
-            <>
-              <span id={`status-${client.id}`}>{client.status}</span>
-              {client.id === 'server' && <a href="/docs/server/#inference-example">POST /api/v1/sql</a>}
-            </>
+            <span id={`status-${client.id}`}>{client.status}</span>
           )}
         </div>
         <Code code={client.code} lang={client.lang} theme="github-dark-default" wrap />
+        {client.id === 'python' && <a class="guide" href="/docs/python/">Python guide</a>}
+        {client.id === 'server' && <a class="guide" href="/docs/server/">Server guide</a>}
       </div>
     ))}
   </div>
@@ -54,8 +53,9 @@ import { clients } from '../data/clients';
         window.getSelection()?.selectAllChildren(command);
         label.textContent = 'Copy manually';
       }
+      button.classList.add('feedback');
       clearTimeout(reset);
-      reset = window.setTimeout(() => { label.textContent = 'Copy'; }, 2500);
+      reset = window.setTimeout(() => { label.textContent = 'Copy'; button.classList.remove('feedback'); }, 2500);
     });
   }
 
@@ -86,6 +86,7 @@ import { clients } from '../data/clients';
     --pad: clamp(1rem, 2vw, 1.6rem);
     --dim: #aec4dc;
     --rule: 1px solid #31465e;
+    container-type: inline-size;
     padding: 0 var(--pad) 1.2rem;
     color: #ecf5ff;
     background: #0d1d31;
@@ -118,22 +119,31 @@ import { clients } from '../data/clients';
   [role="tabpanel"] { grid-area: 1 / 1; min-width: 0; }
   [inert] { visibility: hidden; }
   .status {
-    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .3rem;
+    display: flex; justify-content: space-between; align-items: center; gap: .3rem;
     min-height: 46px; color: var(--dim); font-size: .825rem;
     margin-bottom: .75rem; border-bottom: var(--rule);
   }
-  .status code { font: .9rem var(--mono); color: #ecf5ff; user-select: all; }
+  .status code { font: .9rem/1.4 var(--mono); color: #ecf5ff; user-select: all; overflow-wrap: anywhere; }
   .status code::before { content: '$ '; color: #51d2ff; }
   .copy { min-height: 44px; font-size: .82rem; border: none; }
   .copy svg { vertical-align: middle; margin-right: .3rem; }
-  .status a { color: #83dfff; }
+  .guide { display: inline-block; margin-top: .65rem; color: #83dfff; font-size: .825rem; }
   .example :global(pre) {
     margin: 0; background: transparent !important; overflow-wrap: anywhere;
     font: clamp(.8rem, 1.18vw, .925rem)/1.48 var(--mono);
   }
   .example :global(code) { font-family: inherit; }
-  @media (max-width: 25rem) {
-    button, .status, .status code { font-size: .8rem; }
+  @container (max-width: 22rem) {
+    button, .status { font-size: .8rem; }
+    .status code { font-size: clamp(.75rem, 4.25cqi, .85rem); }
+    .copy { flex: 0 0 2.25rem; position: relative; }
+    .copy svg { margin-right: 0; }
+    .copy span {
+      position: absolute; bottom: 100%; right: 0; pointer-events: none;
+      padding: .3rem .6rem; border: var(--rule); border-radius: 4px;
+      background: #0d1d31; color: white;
+    }
+    .copy:not(.feedback) span { clip-path: inset(50%); }
   }
   @media (scripting: none) { [role="tablist"] { display: none; } }
 </style>

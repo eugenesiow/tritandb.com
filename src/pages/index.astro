@@ -5,7 +5,7 @@ import SiteTitle from '../components/docs/SiteTitle.astro';
 import ClientTabs from '../components/ClientTabs.astro';
 import HowItWorks from '../components/HowItWorks.astro';
 import bargate from '../assets/bargate.svg';
-import { engineRef, engineUrl, github, originalEngineUrl, paper } from '../../site.config.mjs';
+import { changelog, engineRef, engineUrl, github, originalEngineUrl, paper, release } from '../../site.config.mjs';
 
 const title = 'TritanDB is a high-performance time-series database in Rust';
 const description = 'TritanDB is a time-series database written in Rust. It compresses columns on disk and uses block summaries to answer range queries.';
@@ -50,8 +50,11 @@ const canonical = new URL('/', Astro.site);
       <div class="container split">
         <div>
           <h1 id="headline">A high-performance <span>time-series</span> database in Rust</h1>
-          <p>Track inference traffic, sensor readings and application metrics. Embed TritanDB in your application or use its HTTP server, currently in development.</p>
-          <a class="primary" id="download" href="/docs/quickstart/">Quickstart <span aria-hidden="true">→</span></a>
+          <p>Compact storage, low memory usage and fast queries over compressed data. Embed TritanDB in your application or run it as a standalone server.</p>
+          <div class="actions">
+            <a class="primary" id="download" href="/docs/quickstart/">Quickstart <span aria-hidden="true">→</span></a>
+            <a class="release" href={changelog} aria-label={`${release} changelog`}>{release}</a>
+          </div>
         </div>
         <ClientTabs />
       </div>
@@ -78,7 +81,7 @@ const canonical = new URL('/', Astro.site);
     <div class="split origins" id="paper">
       <div>
         <h2>From Southampton to Singapore</h2>
-        <p>TritanDB began in 2017 as a research project at the University of Southampton. The <a href={originalEngineUrl}>first implementation</a> used Kotlin. Today we’re rebuilding the engine in Rust.</p>
+        <p>TritanDB began in 2017 as a research project at the University of Southampton. The <a href={originalEngineUrl}>first implementation</a> used Kotlin. The current engine is written in Rust.</p>
         <a href={paper}>Read the original paper</a>
       </div>
       <img src={bargate.src} width={bargate.width} height={bargate.height} alt="Southampton’s Bargate and Singapore’s Merlion" loading="lazy">
@@ -144,6 +147,8 @@ const canonical = new URL('/', Astro.site);
   nav a:hover { text-decoration: underline; }
   .intro { padding-block: clamp(2rem, 5vw, 4rem) var(--space); }
   .intro p { font-size: clamp(1.0625rem, 1.5vw, 1.17rem); line-height: 1.55; margin-block: 1.35rem 1.75rem; }
+  .actions { display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap; }
+  .release { font: .9rem var(--mono); color: var(--body); padding-block: .75rem; }
   .primary {
     display: inline-flex; align-items: center; margin-top: 0;
     color: #10243c; background: #ffe440; border-radius: 6px; padding: .65rem 1.15rem;

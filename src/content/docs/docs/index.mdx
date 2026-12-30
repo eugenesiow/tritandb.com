@@ -3,9 +3,11 @@ title: Overview
 description: Record inference traffic, query request counts by minute and recover committed data with TritanDB.
 ---
 
-TritanDB is a time-series database written in Rust. You can embed it in your application or use the [HTTP server](/docs/server/), currently in development.
+TritanDB is a time-series database written in Rust. Embed it in an application or run the [HTTP server](/docs/server/) for multiple clients.
 
 In the [Rust quickstart](/docs/quickstart/), you'll record how many requests an inference service receives and completes each second, then calculate how far it falls behind in one minute.
+
+The [Python guide](/docs/python/) uses the same request counts with pandas, Polars and Arrow.
 
 ## Work with inference traffic
 
@@ -21,4 +23,6 @@ TritanDB groups samples into [blocks](/docs/concepts/storage/) and [compresses e
 
 By default, a commit returns after the write-ahead log has synced to disk. Read about [durability and recovery](/docs/concepts/durability/) before changing the sync mode.
 
-The Rust library runs on Linux and macOS on x86-64 and ARM. Before version 1.0, minor releases may change the API or the on-disk format.
+## Compatibility
+
+The Rust library runs on Linux and macOS on x86-64 and ARM. It requires Rust 1.89 or newer. Before 1.0, minor releases can change the API or the on-disk format. Back up your data before upgrading.

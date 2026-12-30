@@ -19,13 +19,13 @@ Astro renders the diagrams and syntax highlighting at build time.
 | Path | Source |
 |---|---|
 | `src/pages/index.astro` | The home page, written here. |
-| `src/components/ClientTabs.astro` | The homepage shows the same inference query in Rust, planned Python and Node.js clients, and the development server. Only the Rust tab offers an installation command. |
+| `src/components/ClientTabs.astro` | Rust, Python and Server have copyable install commands. Node.js shows a proposed API. |
 | `src/data/clients.ts` | The four query snippets use one-minute sums of received and completed requests. |
-| `src/data/inference.ts` | The homepage Server tab and server guide share the same SQL. The build expands the sample minute totals into per-second counts at `/examples/inference.txt`. |
+| `src/data/inference.ts` | The Python and Server tabs share their queries with the corresponding guides. The build expands the sample minute totals into per-second counts at `/examples/inference.txt`. |
 | `src/components/HowItWorks.astro` | Diagrams of late writes, timestamp compression and summary reads. The timestamp size comes from the encoded vector in `tritan-codec/src/int.rs`, excluding block metadata. |
-| `src/content/docs/docs/` | Guides and concepts written here. The server page describes work in development. |
+| `src/content/docs/docs/` | Guides and concepts written here, including Python and HTTP server setup. |
 | `src/data/quickstart.rs` | The Rust quickstart writes the 60 samples from 14:06 UTC. The page imports this program verbatim. Run `npm run check:quickstart` to check the published crate and the totals after a repeat run. |
-| `/docs/reference/*` | Generated from [tritandb-kt](https://github.com/eugenesiow/tritandb-kt) at `rebuild/m0`: each crate's `//!` documentation. The site links to the inference quickstart in place of the embedded weather example. |
+| `/docs/reference/*` | Generated from [tritandb-kt](https://github.com/eugenesiow/tritandb-kt) at `master`: each crate's `//!` documentation. The site links to the inference quickstart in place of the embedded weather example. |
 | `/docs/v1/*` | Off (`legacyDocs = false` in `site.config.mjs`). When on: every page of [tritandb-docs](https://github.com/eugenesiow/tritandb-docs), in the order of its `SUMMARY.md`. |
 
 `scripts/sync-content.mjs` runs from `astro.config.mjs` on every `dev` and `build`. It writes the
@@ -69,11 +69,9 @@ The first deploy from `master` attaches `tritandb.com` and creates its DNS recor
   template "Redirect from WWW to root" (301, keeps the path and query).
 - **SSL/TLS → Edge Certificates:** turn on "Always Use HTTPS".
 
-- **Releases.** The homepage and quickstart share the install command in `site.config.mjs`.
-  Update the server page and sidebar label together when the server ships. Future benchmark
-  results should link to a reproducible workload, hardware and durability settings.
-- **Follow the engine.** The build clones `rebuild/m0` of tritandb-kt. Point `site.config.mjs` at
-  `master` once the rebuild lands there.
+- **Releases.** Set `release` in `site.config.mjs` to the latest published Rust tag for the
+  changelog link. The Rust, Python and Server tabs share their install commands with the guides.
+  The reference follows the engine’s `master` branch and can include unreleased APIs.
 - **Redeploy when the engine changes.** Create a deploy hook (Settings → Builds → Deploy Hooks) for
   `master`. Store its URL as a secret in tritandb-kt, and add a workflow that sends a POST to it on
   pushes to the synced branch. The URL is the credential: keep it secret.

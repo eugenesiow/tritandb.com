@@ -1,8 +1,8 @@
-import { addCrate } from '../../site.config.mjs';
-import { inferenceSQL } from './inference';
+import { addCrate, installPython, installServer } from '../../site.config.mjs';
+import { inferencePython, inferenceSQL } from './inference';
 
 // The embedded examples assume an open database and a [start, end) range.
-// Python and Node.js illustrate proposed APIs. Only Rust ships an install command.
+// Only Node.js illustrates a proposed API.
 export const clients = [
   {
     id: 'rust',
@@ -23,16 +23,8 @@ let rows = db.query(&q)?;`,
     id: 'python',
     label: 'Python',
     lang: 'python',
-    status: 'Python bindings are planned',
-    code: `df = (
-    db.query("inference")
-    .filter_tag("model", "llama")
-    .time(start, end)
-    .bucket("1m",
-            agg.sum("received"),
-            agg.sum("completed"))
-    .to_pandas()
-)`,
+    install: installPython,
+    code: inferencePython,
   },
   {
     id: 'node',
@@ -53,7 +45,7 @@ let rows = db.query(&q)?;`,
     id: 'server',
     label: 'Server',
     lang: 'sql',
-    status: 'In development',
+    install: installServer,
     code: inferenceSQL,
   },
 ] as const;

@@ -11,6 +11,27 @@ const counts = [
 const start = Date.parse('2026-01-01T14:00:00Z');
 const atMinute = (i: number) => new Date(start + i * 60_000).toISOString().replace('.000Z', 'Z');
 
+export const inferencePython = `q = (tritan.Query("inference")
+     .where(model="llama")
+     .time(start, end)
+     .bucket("1m",
+             tritan.sum("received"),
+             tritan.sum("completed")))
+df = db.query(q).to_pandas()`;
+
+export const pythonExample = `from pathlib import Path
+import tritan
+
+start = "${atMinute(0)}"
+end = "${atMinute(counts.length)}"
+
+with tritan.connect("python-data/") as db:
+    samples = Path("inference.txt").read_text()
+    db.write_lp(samples, precision="s")
+    ${inferencePython.replaceAll('\n', '\n    ')}
+
+print(df.iloc[6])`;
+
 export const inferenceSQL = `SELECT time_bucket('1m', time) AS minute,
        sum(received), sum(completed)
 FROM inference

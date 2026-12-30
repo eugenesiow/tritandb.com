@@ -1,61 +1,91 @@
 ---
 title: Server
-description: HTTP interfaces in development for the TritanDB server.
+description: Install tritan-server, write inference traffic over HTTP and query it with SQL, InfluxQL or PromQL.
 ---
 
 import { Code } from '@astrojs/starlight/components';
 import { inferenceSQL } from '../../../data/inference';
+import { installServer } from '../../../../site.config.mjs';
 
-:::note[In development]
-The server API may change. To use the embedded Rust library, follow the [quickstart](/docs/quickstart/).
-:::
+Run the server when multiple applications need to read or write the same database. It uses the same storage engine as the [Rust library](/docs/quickstart/).
 
-The server runs the same engine as the library. It adds an HTTP API for data ingestion and queries. It is one static binary.
+## Install and run
+
+Use Cargo with Rust 1.89 or newer. Start the server on the loopback interface with a separate directory for this example.
+
+<Code code={`${installServer}
+tritan-server --dir server-data/ --listen 127.0.0.1:8086`} lang="sh" frame="none" />
+
+Leave it running and open a second terminal for the requests below. You can check the server with `curl http://127.0.0.1:8086/health`.
+
+## Inference example
+
+<a href="/examples/inference.txt" download="inference.txt">Download inference.txt</a> into the second terminal’s working directory. Each line contains one second of request counts for the `llama` model. The timestamps are Unix seconds, so the write URL specifies `precision=s`.
+
+```sh frame="none"
+curl 'http://127.0.0.1:8086/write?precision=s' --data-binary @inference.txt
+```
+
+Sum both counts by minute to see when the service falls behind.
+
+<Code code={`curl 'http://127.0.0.1:8086/api/v1/sql?format=csv' \\
+  -H 'Content-Type: text/plain' --data-binary @- <<'SQL'
+${inferenceSQL}
+SQL`} lang="sh" frame="none" />
+
+You should get 21 rows. At 14:06 UTC the service received 720 requests and completed 600. [Track the backlog](/docs/guides/query/#track-the-request-backlog) to see when it caught up.
+
+## Bind query parameters
+
+SQL and InfluxQL accept named parameters such as `$model` or positional parameters such as `$1`. Pass an object for names or an array for positions. The server treats the values as data.
+
+This SQL query counts requests during seconds when at least 12 arrived. The filter applies before the sum.
+
+```sh frame="none"
+curl 'http://127.0.0.1:8086/api/v1/sql?format=csv' \
+  -H 'Content-Type: application/json' --data-binary @- <<'JSON'
+{
+  "q": "SELECT sum(received) FROM inference WHERE model = $model AND received >= $min",
+  "params": {"model": "llama", "min": 12}
+}
+JSON
+```
+
+For InfluxQL, send `q` and `params` as URL or form parameters. This example returns the total completions for the model.
+
+```sh frame="none"
+curl -G 'http://127.0.0.1:8086/query' \
+  --data-urlencode 'q=SELECT sum(completed) FROM inference WHERE model = $model' \
+  --data-urlencode 'params={"model":"llama"}'
+```
 
 ## Write data
 
-| Protocol | Use it with |
+| Protocol | POST endpoints |
 |---|---|
-| InfluxDB line protocol | Telegraf, InfluxDB clients and agents |
-| Prometheus remote write 1.0 and 2.0 | Prometheus, Grafana Agent and other Prometheus-compatible collectors |
+| InfluxDB line protocol | `/write`, `/api/v2/write`, `/api/v3/write_lp` |
+| Prometheus remote write 1.0 and 2.0 | `/api/v1/write` |
 
-When the ingestion queue is full, the server returns HTTP 429. Clients then wait and send again.
+When the ingestion queue is full, the server returns HTTP 429. Wait before retrying.
 
 ## Query data
 
 | Endpoint | Query language | Formats |
 |---|---|---|
-| `/api/v1/query`, `/api/v1/query_range` | PromQL | Prometheus JSON |
-| `/api/v1/series`, `/api/v1/labels` | series and label lookup | Prometheus JSON |
-| `/api/v1/sql` | SQL for time series | JSON, JSON Lines, CSV, Apache Arrow |
+| `/api/v1/sql`, `/api/v3/query_sql` | Time-series SQL | JSON, JSON Lines, CSV, Arrow IPC |
+| `/query` | InfluxQL | InfluxDB 1.x JSON |
+| `/api/v3/query_influxql` | One InfluxQL `SELECT` | JSON, JSON Lines, CSV, Arrow IPC |
+| `/api/v1/query`, `/api/v1/query_range` | PromQL subset | Prometheus JSON |
+| `/api/v1/series`, `/api/v1/labels` | Series and label lookup | Prometheus JSON |
 
-Grafana can use the server as a Prometheus data source.
+In Grafana, use the built-in Prometheus data source. For a local Grafana instance running on the same host, set the server URL to `http://127.0.0.1:8086`.
 
-The SQL endpoint supports `SELECT`, `WHERE` on time and tags, `GROUP BY time_bucket`, aggregates and fill.
+## Compaction
 
-Results stream in batches of approximately 1 MB. If the client disconnects, the server stops the query.
+The server [compacts closed days](/docs/concepts/storage/#compaction) in the background. It checks after checkpoints, when a day goes quiet and every 300 seconds by default. Set `--compaction-interval` in seconds to change the interval.
 
-## Inference example
-
-The [Rust quickstart](/docs/quickstart/) covers the minute starting at 14:06 UTC. Here you'll query all 21 minutes, from 14:00 through 14:20 on 1 January 2026.
-
-<a href="/examples/inference.txt" download="inference.txt">Download inference.txt</a> for the `llama` model. Each line records the requests received and completed in one second. The timestamps are Unix seconds, so the write URL specifies `precision=s`.
-
-With a development server listening on `localhost:8086`, write the samples from the directory containing the file.
-
-```sh frame="none"
-curl 'http://localhost:8086/write?precision=s' --data-binary @inference.txt
-```
-
-Sum both counts by minute to see when the service falls behind.
-
-<Code code={`curl 'http://localhost:8086/api/v1/sql?format=csv' \\
-  -H 'Content-Type: text/plain' --data-binary @- <<'SQL'
-${inferenceSQL}
-SQL`} lang="sh" frame="none" />
-
-The 14:06 UTC row should match the quickstart with 720 requests received and 600 completed. [Track the backlog](/docs/guides/query/#track-the-request-backlog) to see when the service starts catching up.
+Use `--compaction manual` to disable automatic compaction. Send `POST /api/v1/admin/compact` to run it on demand. Optional `start` and `end` parameters select a time range in Unix seconds or RFC 3339.
 
 ## Monitor
 
-The server shows its own metrics at `/metrics`, in Prometheus format.
+The `/metrics` endpoint includes `tritan_compactions_total`, `tritan_compaction_seconds_total` and `tritan_compaction_failures_total`.

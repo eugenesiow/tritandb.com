@@ -23,6 +23,34 @@ Pass values in [table order](/docs/guides/data-model/#table). Here, 12 requests 
 
 For many points to the same series, get the series id once with `Writer::series`. Then use `append_to`.
 
+## Write columns
+
+If a worker already collects timestamps and counts in arrays, pass them to `append_columns` in one call. This writes the same minute as the [quickstart](/docs/quickstart/) to the existing `inference` table.
+
+```rust
+use tritan::{ColumnSlice, FieldColumn};
+
+let start = 1_767_276_360_000;
+let timestamps: Vec<i64> = (0..60).map(|s| start + s * 1_000).collect();
+let models = ["llama"; 60];
+let received = [12; 60];
+let completed = [10; 60];
+
+let mut writer = db.writer();
+writer.append_columns(
+    "inference",
+    &[("model", &models)],
+    &timestamps,
+    &[
+        FieldColumn::new("received", ColumnSlice::I64(&received)),
+        FieldColumn::new("completed", ColumnSlice::I64(&completed)),
+    ],
+)?;
+writer.commit()?;
+```
+
+Every tag and field column must have one entry per timestamp. For missing values, use `FieldColumn::with_validity` with a boolean mask. A `false` entry marks a null. Call `commit` once you've added all the columns and batches you want to write together.
+
 ## Choose durability
 
 The `sync` option controls when a commit is safe on disk.
@@ -47,7 +75,7 @@ Points that arrive later than the window are not rejected. They go to a separate
 
 A checkpoint stores all points that are in memory and clears the log. TritanDB starts a checkpoint when the log is larger than `checkpoint_bytes` (64 MiB by default). `db.close()` also does a checkpoint.
 
-You can start one yourself with `db.checkpoint()`.
+You can start one yourself with `db.checkpoint()`. By default, a checkpoint also checks closed days for [compaction](/docs/concepts/storage/#compaction).
 
 ## Remove old data
 

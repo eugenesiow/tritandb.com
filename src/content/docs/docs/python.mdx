@@ -1,0 +1,60 @@
+---
+title: Python
+description: Install TritanDB for Python and query inference traffic with pandas, Polars or Arrow.
+---
+
+import { Code } from '@astrojs/starlight/components';
+import { installPython } from '../../../../site.config.mjs';
+import { pythonExample } from '../../../data/inference';
+
+The Python bindings run TritanDB inside your process. The package is called `tritandb` and the import is `tritan`.
+
+## Install
+
+Use CPython 3.10 or newer. In a virtual environment, install TritanDB with the pandas extra for the example below. This also installs PyArrow.
+
+<Code code={installPython} lang="sh" frame="none" />
+
+If you only need Python tuples, use `pip install tritandb` and call `fetchall()`.
+
+Prebuilt wheels are available for Linux and macOS on x86-64 and ARM64. If pip needs to build from source, it requires Rust 1.89 or newer.
+
+## Compare arrivals and completions
+
+<a href="/examples/inference.txt" download="inference.txt">Download inference.txt</a> into your working directory. It contains 21 minutes of request counts for the `llama` model. Each line covers one second, so pass `precision="s"` when importing the timestamps.
+
+Save this as `traffic.py` and run `python traffic.py` in the virtual environment.
+
+<Code lang="python" title="traffic.py" code={pythonExample} />
+
+The seventh minute starts at 14:06 UTC. You should see 720 requests received and 600 completed, the same totals as the [Rust quickstart](/docs/quickstart/).
+
+## Choose a result format
+
+For Polars, run `pip install 'tritandb[polars]'` in the same environment.
+
+A query returns a single-use Arrow stream. Each conversion consumes the stream, so call `db.query(q)` again to read the same result in another format. The query object `q` from the example can be reused after reopening the database.
+
+```python
+with tritan.connect("python-data/") as db:
+    table = db.query(q).to_arrow()
+    frame = db.query(q).to_polars()
+    rows = db.query(q).fetchall()
+```
+
+Timestamps in the results use UTC. For time filters, use an RFC 3339 string, a timezone-aware Python `datetime`, or an integer in the database’s time unit.
+
+## Use SQL
+
+You can also pass the model name separately from the SQL. This query sums completions across the full sample.
+
+```python
+with tritan.connect("python-data/") as db:
+    result = db.sql(
+        "SELECT sum(completed) FROM inference WHERE model = $model",
+        {"model": "llama"},
+    )
+    print(result.fetchall())
+```
+
+If another process already has the directory open, `tritan.connect` can raise `tritan.LockedError`. Use the [HTTP server](/docs/server/) when several processes need the same database.

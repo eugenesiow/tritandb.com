@@ -16,7 +16,7 @@ export const paper = 'https://arxiv.org/abs/1801.07947';
 export const sources = {
   engine: {
     repo: 'https://github.com/eugenesiow/tritandb-kt',
-    ref: 'rebuild/m0',
+    ref: 'master',
     local: '../tritandb-kt',
     env: 'TRITAN_ENGINE_DIR',
   },
@@ -42,7 +42,7 @@ export const enginePages = [
     slug: 'crates',
     title: 'Crates',
     description: 'The crates of the TritanDB workspace, from their own documentation.',
-    order: ['tritan', 'tritan-query', 'tritan-storage', 'tritan-format', 'tritan-codec', 'tritan-sim'],
+    order: ['tritan', 'tritan-server', 'tritan-sql', 'tritan-py', 'tritan-query', 'tritan-storage', 'tritan-format', 'tritan-codec', 'tritan-sim'],
   },
 ];
 
@@ -50,7 +50,11 @@ export const enginePages = [
 // under /docs/v1 (they follow their own SUMMARY.md, so they need no other configuration).
 export const legacyDocs = false;
 
-// The homepage and quickstart share the Rust install command.
+// Master may contain work beyond the latest published crates.
+export const release = 'v0.2.0';
+export const changelog = `${github}/blob/${release}/CHANGELOG.md`;
+export const installPython = "pip install 'tritandb[pandas]'";
+export const installServer = 'cargo install tritan-server';
 export const addCrate = 'cargo add tritan';
 
 // The original documentation follows its own SUMMARY.md (GitBook), so its navigation needs no

@@ -5,10 +5,11 @@ description: How TritanDB writes, stores and reads data.
 
 ## Files
 
-A database directory contains these files:
+The quickstart creates a database directory with files like these.
 
 ```text
 data/
+  LOCK                     the file used to lock the database directory
   MANIFEST                 the list of live files and the last checkpoint
   catalog-00000003.cat     tables and series
   wal/                     the write-ahead log
@@ -19,7 +20,13 @@ data/
 
 Data files do not change after they are written. To publish new files, TritanDB writes a new `MANIFEST` and renames it into place. A crash cannot leave a half-written manifest.
 
-Each file starts with a magic number and a version, and ends with a CRC32C checksum. TritanDB can rebuild an index from its segment.
+TritanDB checks stored blocks and indexes with CRC32C. It can rebuild an index from its segment.
+
+## Directory locking
+
+A Rust `Db` holds an operating system lock on `LOCK` while the database is open. A second `Db::open` on that directory returns `Error::Locked`, even within the same process. Share the existing handle across threads or use the [server](/docs/server/) for multiple processes.
+
+On filesystems that do not support file locking, TritanDB runs without that protection. Ensure only one process opens the directory.
 
 ## Write path
 
@@ -30,15 +37,21 @@ Each file starts with a magic number and a version, and ends with a CRC32C check
 5. When an hour is complete or a buffer is full, TritanDB sorts the buffer. It stores the rows as a block in the segment of their day.
 6. A checkpoint stores all buffers, publishes the new files in the manifest and deletes the log.
 
-A block never crosses an hour. Thus a query with hourly or daily buckets can use whole blocks.
+## Compaction
+
+Newly written blocks stay within one UTC hour. Late writes and frequent checkpoints can leave several small blocks covering the same time range. Reading them requires merging duplicate timestamps.
+
+Once the reorder window has passed the end of a UTC day, TritanDB can compact that day. It merges overlapping samples and writes a new segment with blocks aligned to UTC hour boundaries. A compacted block can span several hours, depending on the sample rate and `block_rows`.
+
+The new segment replaces the old ones when TritanDB publishes the manifest. Queries then have fewer blocks to read and fewer overlaps to resolve. See [compaction settings](/docs/guides/configure/#schedule-compaction).
 
 ## Blocks
 
-A block holds the rows of one series for a time range. The default size is approximately 64 KB.
+A block holds the rows of one series for a time range. The default limit is 8,192 rows. The size on disk depends on the fields and how well they compress.
 
 In the `inference` table, the `received` and `completed` fields share one timestamp column. Each field has its own column of values. A bitmap shows which rows have a value. Null values use no space.
 
-Each field of each block has a summary:
+Each block stores a summary for each field.
 
 - the count of values
 - the sum, minimum and maximum

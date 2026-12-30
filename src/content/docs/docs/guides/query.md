@@ -28,7 +28,28 @@ The range `start..end` includes 14:06:00 and excludes 14:07:00. Use `start..=end
 
 ## Read points
 
-The query returns 60 points for this model. Use `fields` to select a subset of columns, such as `completed` alone.
+The query returns 60 points for this model. Use `.fields(["completed"])` to return just the completion counts. When reading a stored block, TritanDB only decodes the fields the query needs.
+
+### Filter by field value
+
+To see how many requests finished in each second when at least 12 arrived, filter on `received` and return `completed`. Use the same `start` and `end` as above.
+
+```rust
+use tritan::{CmpOp, Value};
+
+let q = Query::table("inference")
+    .filter_tag("model", "llama")
+    .time(start..end)
+    .filter_field("received", CmpOp::Ge, Value::I64(12))
+    .fields(["completed"]);
+let mut rows = db.query(&q)?;
+```
+
+The engine reads both fields here because it needs `received` to test the condition. All 60 samples in the quickstart qualify. Change the threshold to 13 and none qualify.
+
+Field filters run after duplicate timestamps are merged and before aggregation. All conditions must match, and null values fail the comparison. An aggregate with a field filter reads individual values because a whole block’s sum includes rows the filter may exclude.
+
+### Moving averages
 
 You can add a moving average as a new column.
 
