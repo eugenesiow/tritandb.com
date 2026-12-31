@@ -1,8 +1,7 @@
-import { addCrate, installPython, installServer } from '../../site.config.mjs';
-import { inferencePython, inferenceSQL } from './inference';
+import { addCrate, installNode, installPython, installServer } from '../../site.config.mjs';
+import { inferenceNode, inferencePython, inferenceSQL } from './inference';
 
 // The embedded examples assume an open database and a [start, end) range.
-// Only Node.js illustrates a proposed API.
 export const clients = [
   {
     id: 'rust',
@@ -30,16 +29,8 @@ let rows = db.query(&q)?;`,
     id: 'node',
     label: 'Node.js',
     lang: 'js',
-    status: 'Node.js bindings are planned',
-    code: `const rows = await db
-  .query('inference')
-  .filterTag('model', 'llama')
-  .time(start, end)
-  .bucket('1m',
-    agg.sum('received'),
-    agg.sum('completed')
-  )
-  .toArray();`,
+    install: installNode,
+    code: inferenceNode,
   },
   {
     id: 'server',

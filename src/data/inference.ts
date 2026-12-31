@@ -32,6 +32,29 @@ with tritan.connect("python-data/") as db:
 
 print(df.iloc[6])`;
 
+export const inferenceNode = `const q = Query.table("inference")
+  .where({ model: "llama" })
+  .time(start, end)
+  .bucket("1m", sum("received"), sum("completed"));
+const result = await db.query(q);
+const rows = result.getRows();`;
+
+export const nodeExample = `import { readFile } from "node:fs/promises";
+import { open, Query, sum } from "tritandb";
+
+const start = "${atMinute(0)}";
+const end = "${atMinute(counts.length)}";
+const db = await open("node-data/");
+
+try {
+  const samples = await readFile("inference.txt", "utf8");
+  await db.writeLp(samples, { precision: "s" });
+  ${inferenceNode.replaceAll('\n', '\n  ')}
+  console.log(rows[6]);
+} finally {
+  await db.close();
+}`;
+
 export const inferenceSQL = `SELECT time_bucket('1m', time) AS minute,
        sum(received), sum(completed)
 FROM inference

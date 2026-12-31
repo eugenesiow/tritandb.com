@@ -93,4 +93,4 @@ with tritan.connect("python-data/") as db:
 
 A database can be shared across threads. Calls release the GIL, so queries can run in parallel. Use a separate writer for each thread.
 
-Calling `tritan.connect` twice for the same directory in one process returns handles to the same database. If another process already has the directory open, `tritan.connect` can raise `tritan.LockedError`. Use the [HTTP server](/docs/server/) when several processes need the same database.
+Calling `tritan.connect` twice for the same directory in one process returns handles to the same database. Closing one handle closes the database for all of them. If another process already has the directory open, `tritan.connect` can raise `tritan.LockedError`. Use the [HTTP server](/docs/server/) when several processes need the same database.
