@@ -5,12 +5,10 @@ const markdown = route === '/docs/' ? '/docs/index.md' : route.replace(/\/$/, ''
 ---
 
 <DefaultPageTitle />
-{!route.startsWith('/docs/v1/') && (
-  <div class="doc-formats">
-    <a href={markdown}>View as Markdown</a>
-    <a href="/llms.txt">Docs for agents</a>
-  </div>
-)}
+<div class="doc-formats">
+  <a href={markdown}>View as Markdown</a>
+  <a href="/llms.txt">Docs for agents</a>
+</div>
 
 <style>
   .doc-formats { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: .5rem; font-size: var(--sl-text-sm); }

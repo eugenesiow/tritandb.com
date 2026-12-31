@@ -1,0 +1,76 @@
+name: Prepare release documentation
+
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Optional stable release tag; defaults to the latest published release'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prepare-release-documentation
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Check release and published artifacts
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: node scripts/prepare-release.mjs --write
+      - name: Respect existing or closed reviews
+        if: steps.release.outputs.prepared == 'true'
+        id: review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_BRANCH: ${{ steps.release.outputs.branch }}
+        run: |
+          existing_review=$(gh pr list --repo "$GITHUB_REPOSITORY" --state all --head "$RELEASE_BRANCH" --json url --jq '.[0].url // empty')
+          if [ -n "$existing_review" ]; then
+            echo "A review already exists; leaving it and its working branch untouched: $existing_review" >> "$GITHUB_STEP_SUMMARY"
+            echo "create=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "create=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Validate prepared documentation
+        if: steps.review.outputs.create == 'true'
+        run: npm run check
+      - name: Open draft review branch
+        if: steps.review.outputs.create == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_BRANCH: ${{ steps.release.outputs.branch }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          case "$RELEASE_BRANCH" in automation/docs-v[0-9]*.[0-9]*.[0-9]*) ;; *) exit 1 ;; esac
+          if git ls-remote --exit-code --heads origin "$RELEASE_BRANCH" >/dev/null; then
+            echo 'Recovering an existing preparation branch without changing its commits.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            git switch --create "$RELEASE_BRANCH"
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add site.config.mjs .github/release-review.md
+            git commit -m "Prepare documentation for $RELEASE_TAG"
+            git push origin "HEAD:refs/heads/$RELEASE_BRANCH"
+          fi
+          gh pr create --repo "$GITHUB_REPOSITORY" --base master --head "$RELEASE_BRANCH" --draft \
+            --title "Review documentation for $RELEASE_TAG" --body-file .github/release-review.md >> "$GITHUB_STEP_SUMMARY"

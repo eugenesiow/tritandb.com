@@ -96,12 +96,12 @@ async function renderPages(pages, routes = new Set(pages.map(page => page.route)
     const root = { type: 'root', children: page.content.children.map(node => clean(node, page.canonical, routes)).filter(Boolean) };
     const body = converter.stringify(await converter.run(root)).trim();
     const reference = page.route.startsWith('/docs/reference/')
-      ? `\n\nAPI reference source: [${source.ref}](${engineUrl}), commit ${source.sha}, workspace version ${source.version}. This reference can differ from the published release.`
+      ? `\n\nAPI reference source: [${source.ref}](${engineUrl}), commit ${source.sha}, workspace version ${source.version}. This reference identifies the exact source used to build these API notes.`
       : '';
     page.markdown = `# ${page.title}\n\nSource: ${page.canonical}\n\nDocumentation release: ${release}.${reference}\n\n${body}\n`;
     page.markdownUrl = new URL(markdownPath(page.route), site).href;
   }
-  const introduction = `# TritanDB\n\n> An embedded time-series database in Rust, with Python and Node.js bindings and an HTTP server. Current release: ${release}.\n\nRust crate: \`tritan\`. PyPI: \`tritandb\` ${pythonRelease}, imported as \`tritan\`. npm: \`tritandb\` ${nodeRelease}. The guides document the published release; the Rust API reference follows the engine's \`${source.ref}\` branch and identifies its source revision.\n\nEach link below serves rendered Markdown with fully expanded, runnable examples. Historical Kotlin documentation and research proposals are excluded.\n`;
+  const introduction = `# TritanDB\n\n> An embedded time-series database in Rust, with Python and Node.js bindings and an HTTP server. Current release: ${release}.\n\nRust crate: \`tritan\`. PyPI: \`tritandb\` ${pythonRelease}, imported as \`tritan\`. npm: \`tritandb\` ${nodeRelease}. The guides document the published release; the Rust API reference is pinned to \`${source.ref}\` and identifies its source revision.\n\nEach link below serves rendered Markdown with fully expanded, runnable examples. Only the current documentation is indexed.\n`;
   const index = ['Start here', 'Guides', 'Concepts', 'API reference'].map(name => {
     const entries = pages.filter(page => group(page.route) === name);
     return entries.length ? `\n## ${name}\n\n${entries.map(page => `- [${page.title}](${page.markdownUrl}): ${page.description}`).join('\n')}\n` : '';
@@ -114,7 +114,7 @@ async function renderPages(pages, routes = new Set(pages.map(page => page.route)
 }
 
 export async function exportAgentDocs(outDir) {
-  const input = htmlFiles(join(outDir, 'docs')).filter(file => !relative(outDir, file).startsWith('docs/v1/')).map(file => {
+  const input = htmlFiles(join(outDir, 'docs')).map(file => {
     const route = '/' + relative(outDir, file).replaceAll('\\', '/').replace(/index\.html$/, '');
     return { file, ...readPage(readFileSync(file, 'utf8'), route) };
   });
@@ -136,7 +136,7 @@ export async function exportAgentDocs(outDir) {
 // so the format links work before a build and reflect edits immediately.
 function documentationRoutes(dir = fileURLToPath(new URL('../src/content/docs/docs/', import.meta.url)), prefix = '/docs/') {
   return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
-    if (entry.isDirectory()) return entry.name === 'v1' ? [] : documentationRoutes(join(dir, entry.name), `${prefix}${entry.name}/`);
+    if (entry.isDirectory()) return documentationRoutes(join(dir, entry.name), `${prefix}${entry.name}/`);
     if (!/\.mdx?$/.test(entry.name)) return [];
     const name = entry.name.replace(/\.mdx?$/, '');
     return [name === 'index' ? prefix : `${prefix}${name}/`];

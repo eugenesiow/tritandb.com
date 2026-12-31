@@ -28,7 +28,3 @@ header.header site-search button[data-open-modal]:hover { border-color: var(--sl
 }
 .sl-markdown-content p { text-wrap: pretty; }
 .sl-markdown-content a { text-underline-offset: .18em; }
-
-/* The original GitBook diagrams assume a white background. */
-:root[data-theme='dark'] .sl-markdown-content img[src*='/_astro/'] { background: #fff; border-radius: 4px; padding: 4px; }
-.sl-markdown-content math[display='block'] { overflow-x: auto; padding-block: .25rem; }

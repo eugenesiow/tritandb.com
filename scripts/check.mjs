@@ -1,5 +1,5 @@
 // Post-build check of dist/: every internal link, image and #anchor resolves, and no source
-// syntax (GitBook math, wiki links, sync placeholders) leaked through. Run by `npm run check`.
+// syntax or sync placeholders leaked through. Run by `npm run check`.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, posix } from 'node:path';
 
@@ -13,6 +13,9 @@ const walk = dir => {
   }
 };
 walk(dist);
+if (pages.some(page => posix.relative(dist, page).startsWith('docs/v1/'))) {
+  throw new Error('Removed documentation was included in the build');
+}
 
 const ids = new Map();
 const idsOf = file => {

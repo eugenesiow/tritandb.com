@@ -24,28 +24,41 @@ Requires Node 22.12 or newer. The build produces static files in `dist/`.
 | `src/content/docs/docs/` | Guides and concepts written here, including Python, Node.js, containers and HTTP server setup with Homebrew or prebuilt binaries. |
 | `src/data/quickstart.rs` | Rust quickstart source, verified with `npm run check:quickstart`. |
 | `scripts/agent-docs.mjs` | Exports rendered docs to Markdown after the Astro build and serves the same formats during development, including expanded MDX examples, tables and absolute links. |
-| `/docs/reference/*` | Generated from crate documentation in [tritandb-kt](https://github.com/eugenesiow/tritandb-kt) at `master`. |
-| `/docs/v1/*` | Off (`legacyDocs = false` in `site.config.mjs`). When on: every page of [tritandb-docs](https://github.com/eugenesiow/tritandb-docs), in the order of its `SUMMARY.md`. |
+| `/docs/reference/*` | Generated from crate documentation in [tritandb-kt](https://github.com/eugenesiow/tritandb-kt) at the approved release tag. |
 
 `scripts/sync-content.mjs` runs from `astro.config.mjs` on every `dev` and `build`. It writes the
-git-ignored `src/content/docs/docs/{reference,v1}/` and `src/generated/`. **Never edit those files:**
-edit the source repository. Each generated page's *Edit page* link opens the source file on GitHub, and
-its *Last updated* date comes from that file's git history. On the way through, the sync:
+git-ignored `src/content/docs/docs/reference/` and `src/generated/`. Edit the engine source rather
+than generated files. To add, remove or reorder reference pages, edit `site.config.mjs`.
 
-- rewrites links: to the site page when the target is synced, otherwise to the file on GitHub;
-- resolves the wiki's `[[links]]`, GitBook `{#anchors}` and root-relative `/assets/` images;
-- renders GitBook `$$…$$` math to MathML;
-- fails the build if a configured file is missing, so a moved or renamed source file shows up at
-  once instead of leaving a stale page online.
+The reference is pinned to `release`. The sync reads `TRITAN_ENGINE_DIR` when set; otherwise it
+exports the release tag from `../tritandb-kt` without changing that checkout, or clones the tag
+into `.cache/` when no sibling exists. Fetch new engine tags before reviewing a release locally.
+`TRITAN_ENGINE_REF` can override the tag for local source review.
 
-To add, remove or reorder generated pages, edit `site.config.mjs`. The original docs follow their own
-`SUMMARY.md` and need no configuration.
+## Release preparation and local review
 
-Each source is read from, in order: the directory in `TRITAN_ENGINE_DIR` / `TRITAN_DOCS_DIR`; the
-sibling checkout `../tritandb-kt` / `../tritandb-docs`; otherwise a fresh clone into `.cache/`. A
-sibling is read in place only while it is on the configured branch. On any other branch the
-configured ref is exported with `git archive`, and the checkout is left alone.
-`TRITAN_ENGINE_REF` / `TRITAN_DOCS_REF` override the ref.
+**Prepare release documentation** checks upstream GitHub Releases hourly and can also run
+manually with an optional stable tag. It waits for the matching crates, Python wheels, npm
+package, Homebrew formula and multi-architecture container image, then opens a **draft PR** on
+`automation/docs-vX.Y.Z`. No additional secret or upstream workflow is needed; the workflow uses
+the repository's Actions token with contents and pull-request write permission.
+
+The PR updates package versions and the release used by the generated reference. Its review
+report includes upstream release notes, the source comparison, affected guides and commands to
+open an isolated local worktree. Handwritten guides and examples still need review against API
+changes. Existing or closed reviews are left alone, and branches are never force-pushed.
+
+For a local dry run:
+
+```sh
+npm run prepare:release                  # inspect the latest release without editing files
+npm run prepare:release -- --tag v0.2.4  # inspect a specific stable release
+```
+
+Add `--write` to prepare `site.config.mjs` and `.github/release-review.md` locally. The script
+does not run Git mutations. Review the preview and explicitly approve it before marking the PR
+ready and merging it manually to `master`. The automation never merges, deploys or refreshes
+Context7 directly; Context7 refresh follows the approved production deployment.
 
 ## Markdown and agent access
 
@@ -61,8 +74,7 @@ Every production build creates the following from the rendered documentation:
 These are build outputs in `dist/`, not separate documentation to maintain. The HTML pages
 advertise their Markdown alternative and `/llms.txt` in `<link>` tags and expose visible links
 under their titles. Markdown links are absolute and point at other Markdown pages where possible.
-The exports omit historical Kotlin pages and research proposals. The API reference identifies
-the engine revision and workspace version separately from the published release.
+The API reference identifies the engine tag, revision and workspace version.
 
 `npm run check` validates complete page coverage, preserved code and table rows, expanded imports
 and versions, internal links and fragments, discovery metadata, the full bundle and content-type
@@ -125,7 +137,4 @@ The first deploy from `master` attaches `tritandb.com` and creates its DNS recor
   The Rust, Python, Node.js, Container and Homebrew tabs share their install commands with the guides.
   The container image tag and binary installer URL follow `release`; verify the image and tap
   have been published before updating it.
-  The reference follows the engine’s `master` branch and can include unreleased APIs.
-- **Redeploy when the engine changes.** Create a deploy hook (Settings → Builds → Deploy Hooks) for
-  `master`. Store its URL as a secret in tritandb-kt, and add a workflow that sends a POST to it on
-  pushes to the synced branch. The URL is the credential: keep it secret.
+  The reference follows the approved release tag; engine commits alone do not change the site.
