@@ -1,0 +1,55 @@
+name: Refresh Context7 documentation
+
+on:
+  check_run:
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: context7-production
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.check_run.name == 'Workers Builds: tritandb-com' &&
+       github.event.check_run.conclusion == 'success' &&
+       startsWith(github.event.check_run.details_url, 'https://dash.cloudflare.com/') &&
+       contains(github.event.check_run.details_url, '/production/builds/'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      DEPLOY_REVISION: ${{ github.event.check_run.head_sha || github.sha }}
+    steps:
+      - name: Ignore superseded production deployments
+        id: current
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest_commit=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq .object.sha)
+          if [ "$DEPLOY_REVISION" = "$latest_commit" ]; then
+            echo "refresh=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "refresh=false" >> "$GITHUB_OUTPUT"
+            echo "A newer commit is on master; its deployment will refresh Context7."
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.current.outputs.refresh == 'true'
+        with:
+          ref: ${{ env.DEPLOY_REVISION }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.current.outputs.refresh == 'true'
+        with:
+          node-version: '24'
+      - name: Register or refresh the published Markdown feed
+        if: steps.current.outputs.refresh == 'true'
+        env:
+          CONTEXT7_API_KEY: ${{ secrets.CONTEXT7_API_KEY }}
+          CONTEXT7_LIBRARY_ID: ${{ vars.CONTEXT7_LIBRARY_ID }}
+          EXPECTED_SITE_REVISION: ${{ env.DEPLOY_REVISION }}
+        run: node scripts/context7-sync.mjs

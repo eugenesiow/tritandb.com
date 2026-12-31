@@ -2,6 +2,7 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import { syncContent } from './scripts/sync-content.mjs';
+import agentDocs from './scripts/agent-docs.mjs';
 import { engineUrl, site } from './site.config.mjs';
 
 // Pull the docs from their repositories before Astro reads the content collection.
@@ -42,7 +43,7 @@ export default defineConfig({
         './src/styles/docs.css',
       ],
       expressiveCode: { defaultProps: { wrap: true, overridesByLang: { text: { wrap: false } } } },
-      components: { SiteTitle: './src/components/docs/SiteTitle.astro' },
+      components: { SiteTitle: './src/components/docs/SiteTitle.astro', PageTitle: './src/components/docs/PageTitle.astro' },
       sidebar: [
         { label: 'Overview', slug: 'docs' },
         { label: 'Rust quickstart', slug: 'docs/quickstart' },
@@ -62,5 +63,6 @@ export default defineConfig({
       ],
     }),
     watchSources,
+    agentDocs(),
   ],
 });

@@ -9,7 +9,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "check": "astro build && node scripts/check.mjs",
+    "check": "astro build && node scripts/check.mjs && node scripts/check-agent-docs.mjs && node --test scripts/context7-sync.test.mjs",
     "check:quickstart": "node scripts/check-quickstart.mjs"
   },
   "dependencies": {
@@ -19,7 +19,13 @@
     "astro": "^7.5.4",
     "github-slugger": "^2.0.0",
     "katex": "^0.19.4",
-    "sharp": "^0.35.6"
+    "rehype-parse": "^9.0.1",
+    "rehype-remark": "^10.0.1",
+    "remark-gfm": "^4.0.1",
+    "remark-parse": "^11.0.0",
+    "remark-stringify": "^11.0.0",
+    "sharp": "^0.35.6",
+    "unified": "^11.0.6"
   },
   "overrides": {
     "css-select": "^7.0.0",
