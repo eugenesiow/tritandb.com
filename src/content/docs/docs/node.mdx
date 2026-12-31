@@ -61,11 +61,14 @@ The query's `result` can be read repeatedly, including after the database closes
 
 ```js
 const columns = result.getColumns();
+console.log(columns["sum(received)"][6]); // 720n
 const nulls = result.getNulls();
 const ipc = result.toArrowIPC();
 ```
 
-`getRows()` returns objects with JavaScript `Date` timestamps and bigint integer fields. `getColumns()` returns timestamps and integer fields as `BigInt64Array`, and floating-point fields as `Float64Array`. Numeric nulls have a zero placeholder; `getNulls()` supplies a mask with 1 for each null.
+`getRows()` returns an array of row objects with JavaScript `Date` timestamps and bigint integer fields.
+
+`getColumns()` returns an object keyed by column name. Each property holds that column's array: `columns.time` is a `BigInt64Array` of timestamps, and `columns["sum(received)"]` is a `BigInt64Array` of counts in this example. Integer fields use `BigInt64Array`, floating-point fields use `Float64Array`, and string and boolean fields use plain arrays. Numeric nulls have a zero placeholder; `getNulls()` returns an object keyed by column name with a `Uint8Array` mask for each column containing nulls, using 1 for each null.
 
 `toArrowIPC()` returns a `Uint8Array` containing an Arrow IPC stream. To read it with Apache Arrow, install `apache-arrow` and pass the bytes to its `tableFromIPC` function.
 
