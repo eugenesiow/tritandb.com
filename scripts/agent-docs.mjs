@@ -74,23 +74,21 @@ function group(route) {
   return 'Start here';
 }
 
-export async function exportAgentDocs(outDir) {
-  const pages = htmlFiles(join(outDir, 'docs')).filter(file => !relative(outDir, file).startsWith('docs/v1/')).map(file => {
-    const html = readFileSync(file, 'utf8');
-    const tree = parseHtml(html);
-    const content = findAll(tree, node => hasClass(node, 'sl-markdown-content'))[0];
-    if (!content) throw new Error(`[agent-docs] Missing documentation content in ${file}`);
-    const route = '/' + relative(outDir, file).replaceAll('\\', '/').replace(/index\.html$/, '');
-    const title = textOf(findAll(tree, node => node.tagName === 'h1')[0]).trim();
-    const description = findAll(tree, node => node.tagName === 'meta' && node.properties?.name === 'description')[0]?.properties.content ?? '';
-    return { file, html, content, route, title, description, canonical: new URL(route, site).href };
-  });
-  const priority = ['/docs/', '/docs/quickstart/', '/docs/python/', '/docs/node/', '/docs/server/'];
+function readPage(html, route) {
+  const tree = parseHtml(html);
+  const content = findAll(tree, node => hasClass(node, 'sl-markdown-content'))[0];
+  if (!content) throw new Error(`[agent-docs] Missing documentation content for ${route}`);
+  const title = textOf(findAll(tree, node => node.tagName === 'h1')[0]).trim();
+  const description = findAll(tree, node => node.tagName === 'meta' && node.properties?.name === 'description')[0]?.properties.content ?? '';
+  return { html, content, route, title, description, canonical: new URL(route, site).href };
+}
+
+async function renderPages(pages, routes = new Set(pages.map(page => page.route))) {
+  const priority = ['/docs/', '/docs/quickstart/', '/docs/python/', '/docs/node/', '/docs/container/', '/docs/server/'];
   pages.sort((a, b) => {
     const rank = route => priority.includes(route) ? priority.indexOf(route) : priority.length;
     return rank(a.route) - rank(b.route) || a.route.localeCompare(b.route);
   });
-  const routes = new Set(pages.map(page => page.route));
   const source = JSON.parse(readFileSync(new URL('../src/generated/sources.json', import.meta.url), 'utf8')).engine;
   let websiteRevision = 'unknown';
   try { websiteRevision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: fileURLToPath(new URL('..', import.meta.url)), encoding: 'utf8' }).trim(); } catch { /* A source archive can still build. */ }
@@ -102,25 +100,82 @@ export async function exportAgentDocs(outDir) {
       : '';
     page.markdown = `# ${page.title}\n\nSource: ${page.canonical}\n\nDocumentation release: ${release}.${reference}\n\n${body}\n`;
     page.markdownUrl = new URL(markdownPath(page.route), site).href;
-    const target = join(outDir, markdownPath(page.route));
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, page.markdown);
-    const discovery = `<link rel="alternate" type="text/markdown" href="${page.markdownUrl}"><link rel="describedby" type="text/markdown" href="${site}/llms.txt">`;
-    writeFileSync(page.file, page.html.replace('</head>', discovery + '</head>'));
   }
   const introduction = `# TritanDB\n\n> An embedded time-series database in Rust, with Python and Node.js bindings and an HTTP server. Current release: ${release}.\n\nRust crate: \`tritan\`. PyPI: \`tritandb\` ${pythonRelease}, imported as \`tritan\`. npm: \`tritandb\` ${nodeRelease}. The guides document the published release; the Rust API reference follows the engine's \`${source.ref}\` branch and identifies its source revision.\n\nEach link below serves rendered Markdown with fully expanded, runnable examples. Historical Kotlin documentation and research proposals are excluded.\n`;
   const index = ['Start here', 'Guides', 'Concepts', 'API reference'].map(name => {
     const entries = pages.filter(page => group(page.route) === name);
     return entries.length ? `\n## ${name}\n\n${entries.map(page => `- [${page.title}](${page.markdownUrl}): ${page.description}`).join('\n')}\n` : '';
   }).join('');
-  writeFileSync(join(outDir, 'llms.txt'), introduction + `\nWebsite revision: \`${websiteRevision}\`.\n` + index);
-  writeFileSync(join(outDir, 'llms-full.txt'), `# TritanDB documentation\n\nPublished release: ${release}. Python package: ${pythonRelease}. Node.js package: ${nodeRelease}.\n\nIndex: ${site}/llms.txt\n\n` + pages.map(page => page.markdown).join('\n---\n\n'));
+  return {
+    pages,
+    index: introduction + `\nWebsite revision: \`${websiteRevision}\`.\n` + index,
+    bundle: `# TritanDB documentation\n\nPublished release: ${release}. Python package: ${pythonRelease}. Node.js package: ${nodeRelease}.\n\nIndex: ${site}/llms.txt\n\n` + pages.map(page => page.markdown).join('\n---\n\n'),
+  };
+}
+
+export async function exportAgentDocs(outDir) {
+  const input = htmlFiles(join(outDir, 'docs')).filter(file => !relative(outDir, file).startsWith('docs/v1/')).map(file => {
+    const route = '/' + relative(outDir, file).replaceAll('\\', '/').replace(/index\.html$/, '');
+    return { file, ...readPage(readFileSync(file, 'utf8'), route) };
+  });
+  const { pages, index, bundle } = await renderPages(input);
+  for (const page of pages) {
+    const target = join(outDir, markdownPath(page.route));
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, page.markdown);
+    const discovery = `<link rel="alternate" type="text/markdown" href="${page.markdownUrl}"><link rel="describedby" type="text/markdown" href="${site}/llms.txt">`;
+    writeFileSync(page.file, page.html.replace('</head>', discovery + '</head>'));
+  }
+  writeFileSync(join(outDir, 'llms.txt'), index);
+  writeFileSync(join(outDir, 'llms-full.txt'), bundle);
   console.log(`[agent-docs] Exported ${pages.length} rendered Markdown pages, llms.txt and llms-full.txt.`);
   return pages;
 }
 
+// Dev has no dist/ exports. Render the current HTML through the same converter used by builds,
+// so the format links work before a build and reflect edits immediately.
+function documentationRoutes(dir = fileURLToPath(new URL('../src/content/docs/docs/', import.meta.url)), prefix = '/docs/') {
+  return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+    if (entry.isDirectory()) return entry.name === 'v1' ? [] : documentationRoutes(join(dir, entry.name), `${prefix}${entry.name}/`);
+    if (!/\.mdx?$/.test(entry.name)) return [];
+    const name = entry.name.replace(/\.mdx?$/, '');
+    return [name === 'index' ? prefix : `${prefix}${name}/`];
+  });
+}
+
+async function serveDevDocs(req, res, next) {
+  const pathname = new URL(req.url, 'http://localhost').pathname;
+  const feed = pathname === '/llms.txt' || pathname === '/llms-full.txt';
+  if (!feed && !(pathname.startsWith('/docs/') && pathname.endsWith('.md'))) return next();
+  const routes = new Set(documentationRoutes());
+  const route = [...routes].find(item => markdownPath(item) === pathname);
+  if (!feed && !route) return next();
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405, { Allow: 'GET, HEAD' });
+    return res.end();
+  }
+  const host = req.socket.localAddress.includes(':') ? `[${req.socket.localAddress}]` : req.socket.localAddress;
+  const origin = `http://${host}:${req.socket.localPort}`;
+  const pages = await Promise.all((feed ? [...routes] : [route]).map(async item => {
+    const response = await fetch(new URL(item, origin), { signal: AbortSignal.timeout(30_000) });
+    if (!response.ok) throw new Error(`[agent-docs] Could not render ${item}: HTTP ${response.status}`);
+    return readPage(await response.text(), item);
+  }));
+  const rendered = await renderPages(pages, routes);
+  const body = pathname === '/llms.txt' ? rendered.index : pathname === '/llms-full.txt' ? rendered.bundle : rendered.pages[0].markdown;
+  res.writeHead(200, {
+    'Content-Type': 'text/markdown; charset=utf-8',
+    'Cache-Control': 'no-store',
+    Link: '</llms.txt>; rel="describedby"; type="text/markdown"',
+  });
+  res.end(req.method === 'HEAD' ? undefined : body);
+}
+
 export default function agentDocs() {
   return { name: 'tritandb:agent-docs', hooks: {
+    'astro:server:setup': ({ server }) => {
+      server.middlewares.use((req, res, next) => { serveDevDocs(req, res, next).catch(next); });
+    },
     'astro:build:done': async ({ dir }) => { await exportAgentDocs(fileURLToPath(dir)); },
   } };
 }

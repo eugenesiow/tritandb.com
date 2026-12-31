@@ -1,22 +1,57 @@
 ---
 title: Server
-description: Install tritan-server, write inference traffic over HTTP and query it with SQL, InfluxQL or PromQL.
+description: Install tritan-server with Homebrew, a prebuilt binary or Cargo, then write and query data over HTTP.
 ---
 
 import { Code } from '@astrojs/starlight/components';
 import { inferenceSQL } from '../../../data/inference';
-import { installServer } from '../../../../site.config.mjs';
+import { installBinary, installHomebrew, installServer, release, serverDownload } from '../../../../site.config.mjs';
 
 Run the server when multiple applications need to read or write the same database. It uses the same storage engine as the [Rust library](/docs/quickstart/).
 
-## Install and run
+## Install
 
-Use Cargo with Rust 1.89 or newer. Start the server on the loopback interface with a separate directory for this example.
+Choose one installation method. For Docker or another container runtime, follow the [container guide](/docs/container/); the HTTP requests below work with every installation method.
 
-<Code code={`${installServer}
-tritan-server --dir server-data/ --listen 127.0.0.1:8086`} lang="sh" frame="none" />
+### Homebrew
 
-Leave it running and open a second terminal for the requests below. You can check the server with `curl http://127.0.0.1:8086/health`.
+The <a href="https://github.com/eugenesiow/homebrew-tap">Homebrew tap</a> installs a prebuilt binary on macOS and Linux, on ARM64 or x86-64. No Rust toolchain is needed.
+
+<Code code={installHomebrew} lang="sh" frame="none" />
+
+Start it in the foreground with the command under [Run](#run), or use Homebrew's background service:
+
+```sh frame="none"
+brew services start tritandb
+```
+
+The service listens on `127.0.0.1:8086` and stores data in `$(brew --prefix)/var/tritandb`. Use `brew services stop tritandb` to stop it. To upgrade, run `brew update`, `brew upgrade tritandb`, then `brew services restart tritandb`.
+
+### Prebuilt binary
+
+The installer downloads {release} for Linux x86-64, ARM64 or ARMv7, or macOS Apple Silicon or Intel.
+
+<Code code={installBinary} lang="sh" frame="none" />
+
+Follow the installer's PATH instructions, then run `tritan-server --version`. The <a href={serverDownload}>GitHub release</a> also provides archives, SHA-256 checksums and build attestations for manual installation.
+
+### Cargo
+
+Building from source requires Rust 1.89 or newer.
+
+<Code code={installServer} lang="sh" frame="none" />
+
+In {release}, the server binary uses mimalloc by default. To build with the system allocator, add `--no-default-features` to the Cargo install command.
+
+## Run
+
+If you are not using the Homebrew service or a container, start the server on the loopback interface with a separate directory for this example.
+
+```sh frame="none"
+tritan-server --dir server-data/ --listen 127.0.0.1:8086
+```
+
+Leave it running and open a second terminal for the requests below. Run only one server on port 8086. You can check it with `curl http://127.0.0.1:8086/health`.
 
 ## Inference example
 

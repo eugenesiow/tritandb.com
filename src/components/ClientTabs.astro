@@ -26,9 +26,7 @@ import { clients } from '../data/clients';
           </button>
         </div>
         <Code code={client.code} lang={client.lang} theme="github-dark-default" wrap />
-        {client.id === 'python' && <a class="guide" href="/docs/python/">Python guide</a>}
-        {client.id === 'node' && <a class="guide" href="/docs/node/">Node.js guide</a>}
-        {client.id === 'server' && <a class="guide" href="/docs/server/">Server guide</a>}
+        {client.guide && <a class="guide" href={client.guide}>{client.guideLabel}</a>}
       </div>
     ))}
   </div>

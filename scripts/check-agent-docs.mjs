@@ -6,7 +6,7 @@ import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
 import { codeBlocks, findAll, hasClass, htmlFiles, markdownPath, parseHtml } from './agent-docs.mjs';
-import { installNode, installPython, installServer, nodeRelease, pythonRelease, release, site } from '../site.config.mjs';
+import { containerImage, installBinary, installContainer, installHomebrew, installNode, installPython, installServer, nodeRelease, pythonRelease, release, site } from '../site.config.mjs';
 
 const dist = new URL('../dist/', import.meta.url).pathname;
 const parser = unified().use(remarkParse).use(remarkGfm);
@@ -52,7 +52,7 @@ for (const file of htmlFiles(join(dist, 'docs'))) {
   assert.ok(findAll(html, node => node.tagName === 'link' && node.properties?.rel?.includes('describedby')).some(node => node.properties.href === `${site}/llms.txt`), `${route}: missing index discovery link`);
   pages++;
 }
-assert.ok(pages >= 13, 'Expected all current documentation pages');
+assert.ok(pages >= 14, 'Expected all current documentation pages, including Container');
 assert.equal(indexLinks.length, pages, 'Index has unexpected links or omits documentation');
 
 // Validate all local links, including links rewritten to Markdown and heading fragments.
@@ -79,7 +79,16 @@ for (const [route, tree] of markdownTrees) {
 
 assert.ok(read('/docs/node.md').includes(`Version ${nodeRelease} is available on`), 'Node version is stale');
 assert.ok(read('/docs/python.md').includes(`Version ${pythonRelease} is available on`), 'Python version is stale');
-for (const command of [installNode, installPython, installServer]) assert.ok(bundle.includes(command), `Missing expanded install command: ${command}`);
+for (const command of [installNode, installPython, installServer, installBinary, installHomebrew, installContainer]) assert.ok(bundle.includes(command), `Missing expanded install command: ${command}`);
+assert.ok(read('/docs/container.md').includes(containerImage), 'Container image version is stale');
+assert.ok(indexLinks.includes(`${site}/docs/container.md`), 'Missing container discovery entry');
+const homepage = parseHtml(read('/index.html'));
+const tabs = findAll(homepage, node => node.properties?.role === 'tab');
+assert.deepEqual(tabs.map(tab => tab.properties.id), ['tab-rust', 'tab-python', 'tab-node', 'tab-container', 'tab-homebrew'], 'Homepage installation tabs are incomplete');
+for (const tab of tabs) {
+  const panel = findAll(homepage, node => node.properties?.id === tab.properties.ariaControls?.[0])[0];
+  assert.deepEqual(panel?.properties.ariaLabelledBy, [tab.properties.id], 'Homepage tab has no labelled panel');
+}
 assert.ok(read('/docs/python.md').includes('from pathlib import Path\nimport tritan'), 'Python imports lost their line break');
 assert.ok(read('/docs/node.md').includes('import { open, Query, sum } from "tritandb";'), 'Missing expanded Node example');
 assert.ok(read('/docs/node.md').includes('const result = await db.query(q);\n  const rows = result.getRows();'), 'Node statements lost their line break');

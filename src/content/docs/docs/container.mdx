@@ -1,0 +1,59 @@
+---
+title: Container
+description: Run the TritanDB container image with persistent storage, write inference traffic and query it over HTTP.
+---
+
+import { Code } from '@astrojs/starlight/components';
+import { containerImage, installContainer, release } from '../../../../site.config.mjs';
+
+The <a href="https://github.com/eugenesiow/tritandb-kt/pkgs/container/tritandb">TritanDB container image</a> runs the HTTP server without a Rust toolchain. It supports Linux `amd64` and `arm64`; Docker Desktop can run it on macOS. The commands here pin {release}.
+
+## Start the server
+
+<Code code={installContainer} lang="sh" frame="none" />
+
+The command starts the server in the background and exposes it at `http://127.0.0.1:8086`. The named volume `tritandb` persists the database at `/data` across container restarts and replacement.
+
+Inside the container, the server listens on `0.0.0.0:8086`. The port mapping above publishes it only on the host's loopback interface. The image uses an empty base, contains no shell, and runs as user and group `65532`. If you use a host directory instead of a named volume, make it writable by that user.
+
+Check that the server is ready before writing data:
+
+```sh frame="none"
+docker logs tritandb
+curl -fsS http://127.0.0.1:8086/health
+```
+
+## Write and query data
+
+Follow the [server inference example](/docs/server/#inference-example) to load 21 minutes of traffic and query request counts by minute. The same SQL, InfluxQL and PromQL endpoints work in the container.
+
+For Grafana running directly on the host, use `http://127.0.0.1:8086` as the Prometheus data source URL. If Grafana runs in another container, connect both containers to a user-defined Docker network and use `http://tritandb:8086`.
+
+## Configure the server
+
+Append server flags to the image name. This example limits the decoded-block cache to 32 MiB and disables automatic compaction:
+
+<Code code={`docker run -d --name tritandb -p 127.0.0.1:8086:8086 -v tritandb:/data \\
+  ${containerImage} --cache-mb 32 --compaction manual`} lang="sh" frame="none" />
+
+Use this instead of the first start command, or stop and remove the existing container before recreating it. To list the available flags:
+
+<Code code={`docker run --rm ${containerImage} --help`} lang="sh" frame="none" />
+
+Writes use the same [durability defaults](/docs/concepts/durability/) as the native server. Server metrics are available at `/metrics`.
+
+## Stop, restart and upgrade
+
+```sh frame="none"
+docker stop tritandb
+docker start tritandb
+```
+
+To replace a container with this release, stop and remove the container, pull the image, then repeat the start command. The named volume remains available.
+
+<Code code={`docker stop tritandb
+docker rm tritandb
+docker pull ${containerImage}
+${installContainer}`} lang="sh" frame="none" />
+
+Back up your data before upgrading. The registry also publishes moving `0.2` and `latest` tags; use a version tag when you want upgrades to be explicit.
