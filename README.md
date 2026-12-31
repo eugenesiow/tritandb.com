@@ -87,6 +87,11 @@ Markdown. Indexing the raw MDX repository would miss imported examples and gener
 4. Read the workflow summary for the library URL. Set `CONTEXT7_LIBRARY_ID` to that ID to refresh
    it directly on subsequent deployments. Context7 processes submissions and refreshes asynchronously.
 
+Context7 can reject a refresh as `too-early` while a newly indexed library is in its cooldown
+window. This is reported as deferred, with the existing index left available. A daily catch-up
+run at 05:17 UTC retries deferred updates. It first asks Context7 for the indexed website revision
+and skips refresh when that already matches production, avoiding repeated parsing of unchanged docs.
+
 The workflow uses read-only repository permissions and commit-pinned official Actions. Without
 the API key it reports that Context7 is not configured; it does not claim the library was indexed.
 For a one-off local run with credentials provided through the environment, use

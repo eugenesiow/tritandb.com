@@ -19,6 +19,9 @@ export async function syncContext7({ apiKey, libraryId = '', expectedRevision = 
       body: JSON.stringify(payload), signal: AbortSignal.timeout(60_000),
     });
     const result = await response.json();
+    if (endpoint === '/v1/refresh' && response.status === 400 && result.error === 'too-early') {
+      return { deferred: true };
+    }
     // Report codes, not response bodies that could contain credentials or account information.
     if (!response.ok) {
       const code = String(result.error ?? 'request_failed').replaceAll(apiKey, '[redacted]');
@@ -32,7 +35,25 @@ export async function syncContext7({ apiKey, libraryId = '', expectedRevision = 
     if (typeof libraryId !== 'string' || !libraryId.startsWith('/')) throw new Error('Context7 did not return a library ID');
     if (!result.alreadyAvailable) return { status: 'submitted', libraryId, message: 'Published Markdown feed submitted for indexing.' };
   }
-  await post('/v1/refresh', { libraryName: libraryId });
+  // Compare the revision Context7 actually indexed, rather than re-parsing unchanged docs daily.
+  const params = new URLSearchParams({ libraryId, query: 'Website revision current documentation release', type: 'json' });
+  const indexed = await fetchImpl(`https://context7.com/api/v2/context?${params}`, {
+    headers: { Authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(30_000),
+  });
+  if (indexed.status === 429) return { status: 'deferred', libraryId, message: 'Context7 query rate limit reached; the daily catch-up workflow will retry.' };
+  const indexedData = await indexed.json();
+  if (!indexed.ok && indexed.status !== 404) {
+    const code = String(indexedData.error ?? 'request_failed').replaceAll(apiKey, '[redacted]');
+    throw new Error(`Context7 index check: HTTP ${indexed.status} (${code})`);
+  }
+  const indexedText = (indexedData.infoSnippets ?? []).map(snippet => snippet.content ?? '').join('\n');
+  const revision = indexedText.match(/Website revision:\s*`([a-f\d]{40})`/i)?.[1];
+  const liveRevision = content.match(/Website revision:\s*`([a-f\d]{40})`/i)?.[1];
+  if (revision && revision === liveRevision) {
+    return { status: 'up-to-date', libraryId, message: `Context7 already indexes production revision ${revision}.` };
+  }
+  const refresh = await post('/v1/refresh', { libraryName: libraryId });
+  if (refresh.deferred) return { status: 'deferred', libraryId, message: 'Context7 declined an early refresh (too-early). The existing index remains available; the daily catch-up workflow will retry.' };
   return { status: 'refresh-started', libraryId, message: 'Context7 refresh requested for the published Markdown feed.' };
 }
 
