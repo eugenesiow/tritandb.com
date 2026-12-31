@@ -4,6 +4,8 @@ on:
   check_run:
     types: [completed]
   workflow_dispatch:
+  schedule:
+    - cron: '17 5 * * *'
 
 permissions:
   contents: read
@@ -15,7 +17,7 @@ concurrency:
 jobs:
   refresh:
     if: >-
-      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' ||
       (github.event.check_run.name == 'Workers Builds: tritandb-com' &&
        github.event.check_run.conclusion == 'success' &&
        startsWith(github.event.check_run.details_url, 'https://dash.cloudflare.com/') &&

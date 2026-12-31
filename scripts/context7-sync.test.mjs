@@ -37,11 +37,48 @@ test('an existing library is refreshed after checking the live feed', async () =
   const requests = [];
   const result = await syncContext7({ apiKey: 'test-key', libraryId: '/llmstxt/tritandb', expectedRevision: 'current', fetchImpl: async (url, options) => {
     requests.push({ url, options });
-    return response(requests.length === 1 ? feed : { message: 'Refresh started' });
+    return response(requests.length === 1 ? feed : requests.length === 2 ? { infoSnippets: [] } : { message: 'Refresh started' });
   } });
   assert.equal(result.status, 'refresh-started');
-  assert.equal(requests[1].url, 'https://context7.com/api/v1/refresh');
-  assert.deepEqual(JSON.parse(requests[1].options.body), { libraryName: '/llmstxt/tritandb' });
+  assert.ok(requests[1].url.startsWith('https://context7.com/api/v2/context?'));
+  assert.equal(requests[2].url, 'https://context7.com/api/v1/refresh');
+  assert.deepEqual(JSON.parse(requests[2].options.body), { libraryName: '/llmstxt/tritandb' });
+});
+
+test('an already indexed production revision does not request another refresh', async () => {
+  const revision = 'a'.repeat(40);
+  const currentFeed = feed.replace('current', revision);
+  const requests = [];
+  const result = await syncContext7({ apiKey: 'test-key', libraryId: '/llmstxt/tritandb', expectedRevision: revision, fetchImpl: async (url, options) => {
+    requests.push({ url, options });
+    if (requests.length === 1) return response(currentFeed);
+    return response({ infoSnippets: [{ content: `Website revision: \`${revision}\`.` }] });
+  } });
+  assert.equal(result.status, 'up-to-date');
+  assert.equal(requests.length, 2);
+});
+
+test('the provider cooldown defers refresh without claiming it started or making more requests', async () => {
+  let requests = 0;
+  const result = await syncContext7({ apiKey: 'test-key', libraryId: '/llmstxt/tritandb', fetchImpl: async url => {
+    requests++;
+    if (url.startsWith('https://tritandb.com/')) return response(feed);
+    if (url.includes('/v2/context?')) return response({ infoSnippets: [] });
+    return { ok: false, status: 400, json: async () => ({ error: 'too-early' }) };
+  } });
+  assert.equal(result.status, 'deferred');
+  assert.equal(requests, 3);
+});
+
+test('an index query rate limit defers without trying to refresh', async () => {
+  let requests = 0;
+  const result = await syncContext7({ apiKey: 'test-key', libraryId: '/llmstxt/tritandb', fetchImpl: async url => {
+    requests++;
+    if (url.startsWith('https://tritandb.com/')) return response(feed);
+    return { ok: false, status: 429 };
+  } });
+  assert.equal(result.status, 'deferred');
+  assert.equal(requests, 2);
 });
 
 test('Context7 authorization failures are reported without echoing response secrets', async () => {
