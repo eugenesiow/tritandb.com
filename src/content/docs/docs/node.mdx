@@ -1,0 +1,113 @@
+---
+title: Node.js
+description: Install TritanDB for Node.js and query inference traffic as rows, typed-array columns or Arrow IPC.
+---
+
+import { Code } from '@astrojs/starlight/components';
+import { installNode, nodePackage, nodeRelease } from '../../../../site.config.mjs';
+import { nodeExample } from '../../../data/inference';
+
+The `tritandb` npm package runs TritanDB inside your Node.js process. Database operations return promises; writes and queries run on the worker pool.
+
+## Install
+
+Version {nodeRelease} is available on <a href={nodePackage}>npm</a>. Use Node.js 22 or newer.
+
+<Code code={installNode} lang="sh" frame="none" />
+
+Prebuilt native packages are available for Linux (glibc 2.28+ and musl) and macOS on x64 and ARM64. npm selects the package for your platform, so installation does not compile Rust. The package includes TypeScript declarations and supports ES modules and CommonJS.
+
+## Compare arrivals and completions
+
+<a href="/examples/inference.txt" download="inference.txt">Download inference.txt</a> into your working directory. It contains 21 minutes of request counts for the `llama` model. The timestamps are Unix seconds, so pass `precision: "s"` to `writeLp`.
+
+Save this as `traffic.mjs` and run `node traffic.mjs`. The `.mjs` extension enables ES modules and top-level `await`.
+
+<Code lang="js" title="traffic.mjs" code={nodeExample} />
+
+The seventh minute starts at 14:06 UTC. Its `sum(received)` is 720 and `sum(completed)` is 600, matching the [Rust quickstart](/docs/quickstart/) and [Python guide](/docs/python/).
+
+The following examples go inside the same `try` block, before the database closes.
+
+## Write a batch
+
+`db.transaction` commits when its callback resolves and rolls back if it throws. `writer.append` buffers each point synchronously. This records the first second after the downloaded sample ends.
+
+```js
+await db.transaction((writer) => {
+  writer.append(
+    "inference", { model: "llama" }, "2026-01-01T14:21:00Z",
+    { received: 12n, completed: 10n },
+  );
+});
+```
+
+For columnar writes, pass arrays or typed arrays. This writes the next second. The `model` column is a tag, `time` supplies timestamps, and the remaining columns are fields.
+
+```js
+await db.write("inference", {
+  time: ["2026-01-01T14:21:01Z"],
+  model: ["llama"],
+  received: new BigInt64Array([12n]),
+  completed: new BigInt64Array([10n]),
+}, { tags: ["model"], time: "time" });
+```
+
+Use bigints for `i64` values and numbers for `f64`. A safe integer number can also fill an existing `i64` field.
+
+## Choose a result format
+
+The query's `result` can be read repeatedly, including after the database closes.
+
+```js
+const columns = result.getColumns();
+const nulls = result.getNulls();
+const ipc = result.toArrowIPC();
+```
+
+`getRows()` returns objects with JavaScript `Date` timestamps and bigint integer fields. `getColumns()` returns timestamps and integer fields as `BigInt64Array`, and floating-point fields as `Float64Array`. Numeric nulls have a zero placeholder; `getNulls()` supplies a mask with 1 for each null.
+
+`toArrowIPC()` returns a `Uint8Array` containing an Arrow IPC stream. To read it with Apache Arrow, install `apache-arrow` and pass the bytes to its `tableFromIPC` function.
+
+`db.write` also accepts an Arrow IPC stream with int64, float64, bool, UTF-8 and UTC timestamp columns. Other Arrow input types are not supported yet.
+
+## Use SQL
+
+Bind values with `params` instead of inserting them into the SQL string. Named parameters take an object; positional parameters such as `$1` take an array.
+
+```js
+const sqlResult = await db.sql(
+  "SELECT sum(completed) FROM inference WHERE model = $model",
+  { params: { model: "llama" } },
+);
+console.log(sqlResult.getRows());
+```
+
+## Get the latest counts
+
+`db.latest` returns the last value of each requested field for each series. The result columns are named `last(received)` and `last(completed)`.
+
+```js
+const latest = await db.latest("inference", ["received", "completed"]);
+console.log(latest.getRows());
+```
+
+## Cancel a query
+
+To cancel a query, pass an `AbortSignal` to `db.query`, `db.sql` or `db.latest`. An aborted query rejects with an `AbortError` whose code is `ABORT_ERR`.
+
+```js
+const limited = await db.query(q, {
+  signal: AbortSignal.timeout(1_000),
+});
+```
+
+## Handle errors
+
+Database errors are `TritanError`s with a `code`, such as `TRITAN_INVALID` for invalid data or `TRITAN_SQL` for invalid SQL. `TRITAN_IO` and `TRITAN_CORRUPT` identify storage failures; `TRITAN_POISONED` means the database must be reopened. An unexpected internal failure uses `TRITAN_INTERNAL`.
+
+## Times and processes
+
+Time filters accept RFC 3339 strings, JavaScript `Date` objects, bigints or safe integer numbers. Integer times use the database's unit; the default is milliseconds. `getRows()` returns dates at millisecond precision. Use `getColumns()` to keep exact timestamp units.
+
+Opening the same directory again in one process shares the database, including across worker threads. Closing one handle closes the database for all of them. Another process gets a `TritanError` with code `TRITAN_LOCKED`. Use the [HTTP server](/docs/server/) when several processes need the same database.

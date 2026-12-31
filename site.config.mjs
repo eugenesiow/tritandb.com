@@ -42,7 +42,7 @@ export const enginePages = [
     slug: 'crates',
     title: 'Crates',
     description: 'The crates of the TritanDB workspace, from their own documentation.',
-    order: ['tritan', 'tritan-server', 'tritan-sql', 'tritan-py', 'tritan-query', 'tritan-storage', 'tritan-format', 'tritan-codec', 'tritan-sim'],
+    order: ['tritan', 'tritan-server', 'tritan-sql', 'tritan-py', 'tritan-node', 'tritan-query', 'tritan-storage', 'tritan-format', 'tritan-codec', 'tritan-sim'],
   },
 ];
 
@@ -51,11 +51,14 @@ export const enginePages = [
 export const legacyDocs = false;
 
 // Master may contain work beyond the latest published crates.
-export const release = 'v0.2.1';
+export const release = 'v0.2.2';
 export const changelog = `${github}/blob/${release}/CHANGELOG.md`;
-export const pythonRelease = '0.2.1';
+export const pythonRelease = '0.2.2';
 export const pythonPackage = `https://pypi.org/project/tritandb/${pythonRelease}/`;
 export const installPython = "pip install 'tritandb[pandas]'";
+export const nodeRelease = '0.2.2';
+export const nodePackage = `https://www.npmjs.com/package/tritandb/v/${nodeRelease}`;
+export const installNode = 'npm install tritandb';
 export const installServer = 'cargo install tritan-server';
 export const addCrate = 'cargo add tritan';
 

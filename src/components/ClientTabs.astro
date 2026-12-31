@@ -16,23 +16,18 @@ import { clients } from '../data/clients';
     {clients.map((client, i) => (
       <div role="tabpanel" id={`panel-${client.id}`} aria-labelledby={`tab-${client.id}`} inert={i !== 0}>
         <div class="status">
-          {'install' in client ? (
-            <>
-              <code id={`status-${client.id}`}>{client.install}</code>
-              <button type="button" class="copy" hidden aria-label={`Copy ${client.label} install command`}>
-                <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-                  <rect x="7" y="7" width="10" height="11" rx="1.5" />
-                  <path d="M4 13H2.5V2H13v2.5" />
-                </svg>
-                <span aria-live="polite">Copy</span>
-              </button>
-            </>
-          ) : (
-            <span id={`status-${client.id}`}>{client.status}</span>
-          )}
+          <code id={`status-${client.id}`}>{client.install}</code>
+          <button type="button" class="copy" hidden aria-label={`Copy ${client.label} install command`}>
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <rect x="7" y="7" width="10" height="11" rx="1.5" />
+              <path d="M4 13H2.5V2H13v2.5" />
+            </svg>
+            <span aria-live="polite">Copy</span>
+          </button>
         </div>
         <Code code={client.code} lang={client.lang} theme="github-dark-default" wrap />
         {client.id === 'python' && <a class="guide" href="/docs/python/">Python guide</a>}
+        {client.id === 'node' && <a class="guide" href="/docs/node/">Node.js guide</a>}
         {client.id === 'server' && <a class="guide" href="/docs/server/">Server guide</a>}
       </div>
     ))}

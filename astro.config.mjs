@@ -47,6 +47,7 @@ export default defineConfig({
         { label: 'Overview', slug: 'docs' },
         { label: 'Rust quickstart', slug: 'docs/quickstart' },
         { label: 'Python', slug: 'docs/python' },
+        { label: 'Node.js', slug: 'docs/node' },
         { label: 'Server', slug: 'docs/server' },
         {
           label: 'Guides',
