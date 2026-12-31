@@ -10,6 +10,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro build && node scripts/check.mjs && node scripts/check-agent-docs.mjs && node --test scripts/context7-sync.test.mjs",
+    "check:dev-docs": "node scripts/check-dev-docs.mjs",
     "check:quickstart": "node scripts/check-quickstart.mjs"
   },
   "dependencies": {

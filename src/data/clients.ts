@@ -1,5 +1,5 @@
-import { addCrate, installNode, installPython, installServer } from '../../site.config.mjs';
-import { inferenceNode, inferencePython, inferenceSQL } from './inference';
+import { addCrate, containerImage, installHomebrew, installNode, installPython, pullContainer } from '../../site.config.mjs';
+import { inferenceNode, inferencePython } from './inference';
 
 // The embedded examples assume an open database and a [start, end) range.
 export const clients = [
@@ -8,6 +8,8 @@ export const clients = [
     label: 'Rust',
     lang: 'rust',
     install: addCrate,
+    guide: null,
+    guideLabel: null,
     code: `let minute = Duration::from_secs(60);
 let q = Query::table("inference")
     .filter_tag("model", "llama")
@@ -23,6 +25,8 @@ let rows = db.query(&q)?;`,
     label: 'Python',
     lang: 'python',
     install: installPython,
+    guide: '/docs/python/',
+    guideLabel: 'Python guide',
     code: inferencePython,
   },
   {
@@ -30,13 +34,33 @@ let rows = db.query(&q)?;`,
     label: 'Node.js',
     lang: 'js',
     install: installNode,
+    guide: '/docs/node/',
+    guideLabel: 'Node.js guide',
     code: inferenceNode,
   },
   {
-    id: 'server',
-    label: 'Server',
-    lang: 'sql',
-    install: installServer,
-    code: inferenceSQL,
+    id: 'container',
+    label: 'Container',
+    lang: 'sh',
+    install: pullContainer,
+    code: `docker run -d --name tritandb \\
+  -p 127.0.0.1:8086:8086 \\
+  -v tritandb:/data \\
+  ${containerImage}
+
+curl -fsS http://127.0.0.1:8086/health`,
+    guide: '/docs/container/',
+    guideLabel: 'Container guide',
+  },
+  {
+    id: 'homebrew',
+    label: 'Homebrew',
+    lang: 'sh',
+    install: installHomebrew,
+    code: `brew services start tritandb
+
+curl -fsS http://127.0.0.1:8086/health`,
+    guide: '/docs/server/#homebrew',
+    guideLabel: 'Homebrew and server guide',
   },
 ] as const;

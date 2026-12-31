@@ -51,15 +51,22 @@ export const enginePages = [
 export const legacyDocs = false;
 
 // Master may contain work beyond the latest published crates.
-export const release = 'v0.2.2';
+export const release = 'v0.2.4';
 export const changelog = `${github}/blob/${release}/CHANGELOG.md`;
-export const pythonRelease = '0.2.2';
+export const pythonRelease = '0.2.4';
 export const pythonPackage = `https://pypi.org/project/tritandb/${pythonRelease}/`;
 export const installPython = "pip install 'tritandb[pandas]'";
-export const nodeRelease = '0.2.2';
+export const nodeRelease = '0.2.4';
 export const nodePackage = `https://www.npmjs.com/package/tritandb/v/${nodeRelease}`;
 export const installNode = 'npm install tritandb';
 export const installServer = 'cargo install tritan-server';
+export const serverRelease = release.slice(1);
+export const serverDownload = `${github}/releases/tag/${release}`;
+export const installBinary = `curl --proto '=https' --tlsv1.2 -LsSf ${github}/releases/download/${release}/tritan-server-installer.sh | sh`;
+export const installHomebrew = 'brew install eugenesiow/tap/tritandb';
+export const containerImage = `ghcr.io/eugenesiow/tritandb:${serverRelease}`;
+export const pullContainer = `docker pull ${containerImage}`;
+export const installContainer = `docker run -d --name tritandb -p 127.0.0.1:8086:8086 -v tritandb:/data ${containerImage}`;
 export const addCrate = 'cargo add tritan';
 
 // The original documentation follows its own SUMMARY.md (GitBook), so its navigation needs no
