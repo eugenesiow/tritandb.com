@@ -60,7 +60,6 @@ export default defineConfig({
           items: ['docs/concepts/storage', 'docs/concepts/compression', 'docs/concepts/durability'],
         },
         { label: 'Reference', items: synced.engine },
-        ...(synced.legacy.length ? [{ label: 'Original TritanDB (2017)', collapsed: true, items: synced.legacy }] : []),
       ],
     }),
     watchSources,

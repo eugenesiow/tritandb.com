@@ -13,6 +13,11 @@ const parser = unified().use(remarkParse).use(remarkGfm);
 const read = route => readFileSync(join(dist, route), 'utf8');
 const index = read('/llms.txt');
 const bundle = read('/llms-full.txt');
+const source = JSON.parse(readFileSync(new URL('../src/generated/sources.json', import.meta.url), 'utf8')).engine;
+if (!process.env.TRITAN_ENGINE_REF && !process.env.TRITAN_ENGINE_DIR) {
+  assert.equal(source.ref, release, 'Rust reference must use the approved release tag');
+  assert.equal(source.version, release.slice(1), 'Rust reference source version differs from the approved release');
+}
 const indexLinks = findAll(parser.parse(index), node => node.type === 'link').map(node => node.url);
 assert.ok(index.startsWith('# TritanDB\n'), 'llms.txt must start with the project heading');
 assert.ok(index.includes(`Current release: ${release}`), 'Index release is stale');
@@ -22,7 +27,6 @@ assert.ok(!index.includes('/docs/v1/') && !index.includes('/wiki/'), 'Index cont
 let pages = 0;
 const markdownTrees = new Map();
 for (const file of htmlFiles(join(dist, 'docs'))) {
-  if (relative(dist, file).startsWith('docs/v1/')) continue;
   const html = parseHtml(readFileSync(file, 'utf8'));
   const content = findAll(html, node => hasClass(node, 'sl-markdown-content'))[0];
   if (!content) continue;
