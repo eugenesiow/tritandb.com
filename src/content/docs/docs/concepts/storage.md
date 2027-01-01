@@ -73,4 +73,4 @@ The [homepage query](/#inference) groups by minute. A whole hour’s sum cannot 
 4. For partial or overlapping blocks, TritanDB reads the columns it needs and merges any duplicate timestamps.
 5. The results are merged with the points that are still in memory.
 
-Decoded blocks stay in a cache of fixed size. The least recently used blocks leave first.
+Decoded blocks stay in a cache with a fixed total budget. Since 0.2.5, larger caches divide that budget among shards with separate locks, so parallel reads do not all wait on one lock. Eviction removes the least recently used blocks within a shard. A block larger than its shard's budget is read without being retained in the cache.

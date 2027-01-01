@@ -22,7 +22,7 @@ Requires Node 22.12 or newer. The build produces static files in `dist/`.
 | `src/data/inference.ts` | Shared examples and sample data for `/examples/inference.txt`. |
 | `src/components/HowItWorks.astro` | Storage, compression and query diagrams. |
 | `src/content/docs/docs/` | Guides and concepts written here, including Python, Node.js, containers and HTTP server setup with Homebrew or prebuilt binaries. |
-| `src/data/quickstart.rs` | Rust quickstart source, verified with `npm run check:quickstart`. |
+| `src/data/quickstart.rs`, `src/data/query-map.rs` | Rust examples verified against the exact documentation release by `npm run check:quickstart`. |
 | `scripts/agent-docs.mjs` | Exports rendered docs to Markdown after the Astro build and serves the same formats during development, including expanded MDX examples, tables and absolute links. |
 | `/docs/reference/*` | Generated from crate documentation in [tritandb-kt](https://github.com/eugenesiow/tritandb-kt) at the approved release tag. |
 

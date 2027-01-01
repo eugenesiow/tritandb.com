@@ -98,6 +98,8 @@ assert.ok(read('/docs/node.md').includes('import { open, Query, sum } from "trit
 assert.ok(read('/docs/node.md').includes('const result = await db.query(q);\n  const rows = result.getRows();'), 'Node statements lost their line break');
 const rust = readFileSync(new URL('../src/data/quickstart.rs', import.meta.url), 'utf8').trimEnd();
 assert.ok(findAll(markdownTrees.get('/docs/quickstart.md'), node => node.type === 'code').some(node => node.value === rust), 'Rust quickstart differs from its executable source');
+const queryMap = readFileSync(new URL('../src/data/query-map.rs', import.meta.url), 'utf8').trimEnd();
+assert.ok(findAll(markdownTrees.get('/docs/guides/query.md'), node => node.type === 'code').some(node => node.value === queryMap), 'query_map guide differs from its tested example');
 assert.ok(read('/robots.txt').includes(`Sitemap: ${site}/sitemap-index.xml`), 'Missing sitemap discovery');
 const headers = read('/_headers');
 for (const pattern of ['/docs/*.md', '/llms.txt', '/llms-full.txt']) {

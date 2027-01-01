@@ -61,7 +61,7 @@ function locate(name) {
   if (!existsSync(dir)) throw new Error(`[sync] ${name}: ${dir} does not exist (set ${source.env} or clone ${source.repo})`);
   let sha = '', date = '';
   try {
-    sha = git(gitDir, 'rev-parse', rev);
+    sha = git(gitDir, 'rev-parse', `${rev}^{commit}`);
     date = git(gitDir, 'log', '-1', '--format=%cI', rev);
   } catch { /* not a git checkout: no revision to show */ }
   const lastUpdated = file => {
