@@ -94,6 +94,34 @@ For 14:06, `sum(received)` returns 720 and `sum(completed)` returns 600. Using `
 
 The column of an aggregate has the name `function(field)`, for example `sum(received)`.
 
+### Counter aggregates
+
+Since 0.3.0, SQL/InfluxQL provide `increase(field)` and `rate(field)`, Rust provides `Agg::increase` and `Agg::rate`, and the Python/Node query builders provide `increase` and `rate`. See the [OTLP counter example](/docs/guides/otlp/#write-and-query-a-counter) for a complete write and query.
+
+For cumulative numeric counters, `increase` adds the changes between samples, counting a fall as a reset from zero. The first sample in the query is the baseline. Each series is calculated separately before grouping, so one worker's reset does not affect another's increase. The step between two buckets belongs to the later bucket. For a series tagged `__temporality__="delta"`, `increase` sums the samples instead.
+
+`rate` is the increase per second of the bucket width, or the query's time range without buckets. Set an explicit time range for an unbucketed rate. These aggregates do not use PromQL's extrapolation or `start_time` reset detection; see [temporality and resets](/docs/guides/otlp/#temporality-and-resets).
+
+The inference quickstart records counts that start over each second, so keep using `sum(received)` and `sum(completed)` for that data. Use counter aggregates for cumulative counters or OTLP delta series.
+
+### Native histogram aggregates
+
+Version 0.3.0 adds aggregates for fields of type `ColumnType::Histogram`. They calculate the observations recorded within the query's time range or each time bucket, then merge the selected series for the requested grouping.
+
+| SQL | Rust query builder | Result |
+|---|---|---|
+| `histogram_count(value)` | `Agg::histogram_count("value")` | Number of observations |
+| `histogram_sum(value)` | `Agg::histogram_sum("value")` | Sum of observations |
+| `histogram_avg(value)` | `Agg::histogram_avg("value")` | Mean of observations |
+| `histogram_quantile(0.95, value)` | `Agg::histogram_quantile(0.95, "value")` | Estimated quantile |
+| `histogram_fraction(0, 2, value)` | `Agg::histogram_fraction(0.0, 2.0, "value")` | Estimated fraction within the bounds |
+
+Delta series add their histogram points. Cumulative series use differences between points, with the first point in the query as a baseline. A fall in count or change in a nonzero `start_time` is a reset, so the later point contributes its whole histogram. The change between buckets counts in the later bucket. Stale markers end the previous sequence. Histograms at different scales merge exactly; quantile and fraction estimates interpolate exponentially within buckets.
+
+`count(value)` counts stored histogram samples, including stale markers; it does not count observations. Use `histogram_count(value)` for observations. See the [working histogram example](/docs/guides/otlp/#query-a-native-histogram), or the corresponding [Python](/docs/python/#counters-and-native-histograms) and [Node.js](/docs/node/#counters-and-native-histograms) helpers.
+
+Since 0.3.1, Python and Node can also [write native histogram values](/docs/guides/write/#histogram-columns) and copy raw query results through Arrow. Prometheus clients can retrieve the stored histograms through [remote read](/docs/server/#query-data).
+
 ### Group results
 
 If each worker has its own tag, the default query returns a batch per worker. To total all workers for the selected model, add `.group_by(GroupBy::All)` after `bucket`.

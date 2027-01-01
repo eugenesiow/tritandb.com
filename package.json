@@ -12,7 +12,8 @@
     "check": "astro build && node scripts/check.mjs && node scripts/check-agent-docs.mjs && node --test scripts/*.test.mjs",
     "prepare:release": "node scripts/prepare-release.mjs",
     "check:dev-docs": "node scripts/check-dev-docs.mjs",
-    "check:quickstart": "node scripts/check-quickstart.mjs"
+    "check:quickstart": "node scripts/check-quickstart.mjs",
+    "check:otlp": "node scripts/check-otlp.mjs"
   },
   "dependencies": {
     "@astrojs/starlight": "^0.43.4",

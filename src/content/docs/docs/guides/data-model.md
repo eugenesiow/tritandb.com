@@ -30,8 +30,17 @@ A table has a name and an ordered list of fields. Each field has one of the foll
 | `ColumnType::I64` | 64-bit signed integers |
 | `ColumnType::Bool` | `true` or `false` |
 | `ColumnType::Str` | UTF-8 strings |
+| `ColumnType::Histogram` | Native exponential histograms (since 0.3.0) |
 
 To add fields to a table, use `add_fields`. Points written before the change show the new fields as null.
+
+### Native histograms
+
+`ColumnType::Histogram` holds an entire native exponential histogram: scale, count, sum, min/max, zero bucket, and positive and negative bucket counts. [OTLP exponential histograms and Prometheus native histograms](/docs/guides/otlp/#histograms-and-summaries) use this type. Explicit-bucket OTLP histograms use numeric fields in a wide row instead.
+
+Use [histogram aggregates](/docs/guides/query/#native-histogram-aggregates) to query recorded observations. HTTP SQL JSON returns a histogram as an object; Python, Node, CSV and Arrow results represent raw histogram values as JSON text.
+
+Since 0.3.1, [Python](/docs/python/#write-native-histograms) and [Node](/docs/node/#write-native-histograms) writers accept histogram dictionaries/objects or that JSON text. Pre-create the field with type `"histogram"`. Columnar and Arrow writes also accept histogram JSON in string columns, allowing raw query results to be written back without changing their representation.
 
 ## Series
 

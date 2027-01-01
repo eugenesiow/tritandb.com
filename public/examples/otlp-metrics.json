@@ -1,0 +1,24 @@
+{
+  "resourceMetrics": [{
+    "resource": {
+      "attributes": [
+        {"key": "service.name", "value": {"stringValue": "inference"}},
+        {"key": "service.instance.id", "value": {"stringValue": "worker-1"}}
+      ]
+    },
+    "scopeMetrics": [{
+      "metrics": [{
+        "name": "inference.requests",
+        "sum": {
+          "aggregationTemporality": 2,
+          "isMonotonic": true,
+          "dataPoints": [
+            {"startTimeUnixNano": "1767276360000000000", "timeUnixNano": "1767276370000000000", "asInt": "10"},
+            {"startTimeUnixNano": "1767276360000000000", "timeUnixNano": "1767276380000000000", "asInt": "15"},
+            {"startTimeUnixNano": "1767276385000000000", "timeUnixNano": "1767276390000000000", "asInt": "3"}
+          ]
+        }
+      }]
+    }]
+  }]
+}

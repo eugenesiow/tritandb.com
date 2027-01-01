@@ -56,7 +56,7 @@ for (const file of htmlFiles(join(dist, 'docs'))) {
   assert.ok(findAll(html, node => node.tagName === 'link' && node.properties?.rel?.includes('describedby')).some(node => node.properties.href === `${site}/llms.txt`), `${route}: missing index discovery link`);
   pages++;
 }
-assert.ok(pages >= 14, 'Expected all current documentation pages, including Container');
+assert.ok(pages >= 15, 'Expected all current documentation pages, including OpenTelemetry');
 assert.equal(indexLinks.length, pages, 'Index has unexpected links or omits documentation');
 
 // Validate all local links, including links rewritten to Markdown and heading fragments.
@@ -86,6 +86,18 @@ assert.ok(read('/docs/python.md').includes(`Version ${pythonRelease} is availabl
 for (const command of [installNode, installPython, installServer, installBinary, installHomebrew, installContainer]) assert.ok(bundle.includes(command), `Missing expanded install command: ${command}`);
 assert.ok(read('/docs/container.md').includes(containerImage), 'Container image version is stale');
 assert.ok(indexLinks.includes(`${site}/docs/container.md`), 'Missing container discovery entry');
+assert.ok(indexLinks.includes(`${site}/docs/guides/otlp.md`), 'Missing OTLP discovery entry');
+const otlp = read('/docs/guides/otlp.md');
+assert.ok(otlp.includes(`Documentation release: ${release}.`), 'OTLP release metadata is stale');
+assert.ok(!/Unreleased|source preview|operations are pending|functions are still pending/.test(otlp), 'OTLP still describes the pre-release feature set');
+const metricsExample = readFileSync(new URL('../public/examples/otlp-metrics.json', import.meta.url), 'utf8').trimEnd();
+assert.ok(findAll(markdownTrees.get('/docs/guides/otlp.md'), node => node.type === 'code').some(node => node.value === metricsExample), 'OTLP payload differs from downloadable example');
+const collectorConfig = readFileSync(new URL('../src/data/otel-collector.yaml', import.meta.url), 'utf8').trimEnd();
+assert.ok(findAll(markdownTrees.get('/docs/guides/otlp.md'), node => node.type === 'code').some(node => node.value === collectorConfig), 'Collector configuration changed during export');
+for (const [route, file] of [['/docs/python.md', 'otlp-python.py'], ['/docs/node.md', 'otlp-node.mjs'], ['/docs/python.md', 'histogram-python.py'], ['/docs/node.md', 'histogram-node.mjs']]) {
+  const example = readFileSync(new URL(`../src/data/${file}`, import.meta.url), 'utf8').trimEnd();
+  assert.ok(findAll(markdownTrees.get(route), node => node.type === 'code').some(node => node.value === example), `${route}: histogram example differs from its executable source`);
+}
 const homepage = parseHtml(read('/index.html'));
 const tabs = findAll(homepage, node => node.properties?.role === 'tab');
 assert.deepEqual(tabs.map(tab => tab.properties.id), ['tab-rust', 'tab-python', 'tab-node', 'tab-container', 'tab-homebrew'], 'Homepage installation tabs are incomplete');

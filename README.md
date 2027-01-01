@@ -8,6 +8,7 @@ npm run dev      # http://localhost:4321, re-syncs when a source repository chan
 npm run check    # build to dist/, then verify every link, image and anchor
 npm run check:dev-docs   # with dev running: compare Markdown endpoints with the built exports
 npm run check:quickstart  # run the Rust example twice in a temporary project (requires Cargo)
+npm run check:otlp -- /path/to/tritan-server  # test the OTLP examples against the documented release
 ```
 
 Requires Node 22.12 or newer. The build produces static files in `dist/`.
@@ -34,6 +35,12 @@ The reference is pinned to `release`. The sync reads `TRITAN_ENGINE_DIR` when se
 exports the release tag from `../tritandb-kt` without changing that checkout, or clones the tag
 into `.cache/` when no sibling exists. Fetch new engine tags before reviewing a release locally.
 `TRITAN_ENGINE_REF` can override the tag for local source review.
+
+`check:otlp` starts the supplied server binary on an ephemeral loopback port with temporary
+data. It checks the guide's downloadable counter and histogram payloads, SQL, PromQL and
+partial-success handling against the documented release. The server binary is not required
+by the static site build. Use a separate database directory for checks; 0.3.0 writes a block
+format that 0.2.x cannot open.
 
 ## Release preparation and local review
 

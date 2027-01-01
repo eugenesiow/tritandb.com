@@ -100,6 +100,9 @@ curl -G 'http://127.0.0.1:8086/query' \
 |---|---|
 | InfluxDB line protocol | `/write`, `/api/v2/write`, `/api/v3/write_lp` |
 | Prometheus remote write 1.0 and 2.0 | `/api/v1/write` |
+| OpenTelemetry metrics (OTLP/HTTP, protobuf or JSON) | `/v1/metrics`, `/api/v1/otlp/v1/metrics` |
+
+OTLP/HTTP metrics are available since 0.3.0 on the same port 8086, including in the prebuilt binary, Homebrew package and container image. Follow the [OpenTelemetry guide](/docs/guides/otlp/) for Collector/SDK configuration, counter resets, native histogram queries and partial-success responses. The server accepts metrics over HTTP; gRPC senders need a Collector in front.
 
 When the ingestion queue is full, the server returns HTTP 429. Wait before retrying.
 
@@ -112,10 +115,13 @@ When the ingestion queue is full, the server returns HTTP 429. Wait before retry
 | `/api/v3/query_influxql` | One InfluxQL `SELECT` | JSON, JSON Lines, CSV, Arrow IPC |
 | `/api/v1/query`, `/api/v1/query_range` | PromQL subset | Prometheus JSON |
 | `/api/v1/series`, `/api/v1/labels` | Series and label lookup | Prometheus JSON |
+| `/api/v1/read` (POST) | Prometheus remote read | Snappy-compressed protobuf; float series and native histograms |
+
+Native histograms are included in remote read responses since 0.3.1. The endpoint returns stored samples in Prometheus' bucket layout; use `/api/v1/query` or `/api/v1/query_range` for PromQL expressions.
 
 In Grafana, use the built-in Prometheus data source. For a local Grafana instance running on the same host, set the server URL to `http://127.0.0.1:8086`.
 
-In 0.2.5, series scans, PromQL evaluation and JSON result formatting can run in parallel. The HTTP endpoints and request formats are unchanged.
+Series scans, PromQL evaluation and JSON result formatting can run in parallel. In 0.3.0, SQL also provides [counter and native histogram aggregates](/docs/guides/query/#counter-aggregates), and PromQL supports native histogram functions and rates. Grafana can read histogram query results for heatmaps.
 
 ## Compaction
 

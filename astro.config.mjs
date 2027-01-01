@@ -53,7 +53,7 @@ export default defineConfig({
         { label: 'Server', slug: 'docs/server' },
         {
           label: 'Guides',
-          items: ['docs/guides/data-model', 'docs/guides/write', 'docs/guides/query', 'docs/guides/configure'],
+          items: ['docs/guides/data-model', 'docs/guides/write', 'docs/guides/query', 'docs/guides/otlp', 'docs/guides/configure'],
         },
         {
           label: 'Concepts',

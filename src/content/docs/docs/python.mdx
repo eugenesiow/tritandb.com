@@ -6,6 +6,8 @@ description: Install TritanDB for Python and query inference traffic with pandas
 import { Code } from '@astrojs/starlight/components';
 import { installPython, pythonPackage, pythonRelease } from '../../../../site.config.mjs';
 import { pythonExample } from '../../../data/inference';
+import otlpPython from '../../../data/otlp-python.py?raw';
+import histogramPython from '../../../data/histogram-python.py?raw';
 
 The Python bindings run TritanDB inside your process. The package is called `tritandb` and the import is `tritan`.
 
@@ -88,6 +90,30 @@ with tritan.connect("python-data/") as db:
     )
     print(result.fetchall())
 ```
+
+## Counters and native histograms
+
+Version 0.3.0 adds `tritan.increase("value")` and `tritan.rate("value")` for numeric counters, and `histogram_count`, `histogram_sum`, `histogram_avg`, `histogram_quantile` and `histogram_fraction` for native histogram fields. Use them with `aggregate` or `bucket`, or call the equivalent SQL functions. See [aggregate semantics](/docs/guides/query/#counter-aggregates) for resets, delta streams and time ranges.
+
+After loading the [OTLP histogram example](/docs/guides/otlp/#query-a-native-histogram), **stop the server** before opening its `otlp-data/` directory from Python. This queries the same database; run it from the server's working directory.
+
+<Code code={otlpPython} lang="python" frame="none" />
+
+The result has 8 observations, a mean of 2.5 seconds and an estimated median of about 2.828427 seconds. `histogram_fraction(0, 2, "value")` returns the fraction of observations between those bounds. Raw histogram fields appear as JSON strings in tuples, pandas, Polars and Arrow; use `json.loads` when you need the object. Histogram aggregates return numbers.
+
+Before opening a database last written by 0.2.x, read the [0.3.0 storage compatibility notes](/docs/concepts/storage/#storage-format-compatibility) and back it up.
+
+## Write native histograms
+
+Since 0.3.1, create a histogram field with `"histogram"` and pass `writer.append` either a dictionary or the histogram's JSON text. The value has required `count` and `scale` entries, with optional `sum`, `min`, `max`, `zero_threshold`, `zero_count`, `positive` and `negative`. Bucket objects contain `offset` and `counts`. Invalid histogram values raise `tritan.InvalidError`.
+
+This standalone example uses the same cumulative histogram sequence as the [OTLP example](/docs/guides/otlp/#query-a-native-histogram). It writes a dictionary, JSON text and a third point through Arrow, then copies the raw query result into another histogram table. The pandas extra used above already includes PyArrow.
+
+<Code code={histogramPython} lang="python" frame="none" />
+
+The first query returns 8 observations and a mean of 2.5 seconds. The copy also has 8 observations. The first cumulative histogram is the baseline for the two later changes.
+
+For pandas, Polars or Arrow writes, pre-create the destination histogram field and put each histogram's JSON text in a string column; use `None` for a null value. A returned Arrow table can be written back with `db.write` without parsing those JSON strings. Preserve the tag columns with `tags`, including `__temporality__` if your source uses delta series, so the copy retains the same aggregation semantics.
 
 ## Threads and processes
 

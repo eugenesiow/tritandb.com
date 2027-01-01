@@ -74,3 +74,9 @@ The [homepage query](/#inference) groups by minute. A whole hour’s sum cannot 
 5. The results are merged with the points that are still in memory.
 
 Decoded blocks stay in a cache with a fixed total budget. Since 0.2.5, larger caches divide that budget among shards with separate locks, so parallel reads do not all wait on one lock. Eviction removes the least recently used blocks within a shard. A block larger than its shard's budget is read without being retained in the cache.
+
+## Storage format compatibility
+
+Version 0.3.0 writes **block format 2**, adding reset-adjusted increases to numeric block summaries for the `increase` and `rate` aggregates. It can still read format 1 blocks written by 0.2.5 and earlier; counter aggregates decode those older blocks because they have no stored increase summary. [Native histograms](/docs/guides/otlp/#histograms-and-summaries) also introduce a new column type.
+
+This is a one-way compatibility change: **0.2.x cannot open a database containing format 2 blocks**. Before upgrading an existing database, stop the writer and take a backup of its directory or volume. Restoring that pre-upgrade backup is required to return to 0.2.x after new-format blocks have been written. Use a separate directory or volume when trying 0.3.0 alongside an older server.

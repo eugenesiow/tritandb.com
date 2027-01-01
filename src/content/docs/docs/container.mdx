@@ -27,6 +27,8 @@ curl -fsS http://127.0.0.1:8086/health
 
 Follow the [server inference example](/docs/server/#inference-example) to load 21 minutes of traffic and query request counts by minute. The same SQL, InfluxQL and PromQL endpoints work in the container.
 
+Since 0.3.0, the image also accepts [OpenTelemetry metrics](/docs/guides/otlp/) at `http://127.0.0.1:8086/v1/metrics`. It uses the same published port as the other HTTP APIs; the server does not open OTLP/gRPC port 4317 or OTLP/HTTP port 4318.
+
 For Grafana running directly on the host, use `http://127.0.0.1:8086` as the Prometheus data source URL. If Grafana runs in another container, connect both containers to a user-defined Docker network and use `http://tritandb:8086`.
 
 ## Configure the server
@@ -56,4 +58,6 @@ docker rm tritandb
 docker pull ${containerImage}
 ${installContainer}`} lang="sh" frame="none" />
 
-Back up your data before upgrading. The registry also publishes moving `0.2` and `latest` tags; use a version tag when you want upgrades to be explicit.
+Before upgrading from 0.2.x, stop the container and back up its data volume. Version 0.3.0 reads older data but writes block format 2; after it writes those blocks, 0.2.x cannot reopen the database. Downgrading requires restoring the pre-upgrade backup. See [storage compatibility](/docs/concepts/storage/#storage-format-compatibility).
+
+The registry also publishes moving minor-version and `latest` tags; use a version tag when you want upgrades to be explicit.
