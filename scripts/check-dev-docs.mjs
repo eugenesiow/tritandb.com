@@ -20,7 +20,7 @@ async function check(route) {
 
 const index = await check('/llms.txt');
 const links = findAll(unified().use(remarkParse).parse(index), node => node.type === 'link');
-assert.ok(links.length >= 14, 'Expected all current documentation pages');
+assert.ok(links.length >= 15, 'Expected all current documentation pages, including OpenTelemetry');
 for (const link of links) await check(new URL(link.url).pathname);
 await check('/llms-full.txt');
 const head = await fetch(new URL('/docs/container.md', origin), { method: 'HEAD' });

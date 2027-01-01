@@ -6,6 +6,8 @@ description: Install TritanDB for Node.js and query inference traffic as rows, t
 import { Code } from '@astrojs/starlight/components';
 import { installNode, nodePackage, nodeRelease } from '../../../../site.config.mjs';
 import { nodeExample } from '../../../data/inference';
+import otlpNode from '../../../data/otlp-node.mjs?raw';
+import histogramNode from '../../../data/histogram-node.mjs?raw';
 
 The `tritandb` npm package runs TritanDB inside your Node.js process. Database operations return promises; writes and queries run on the worker pool.
 
@@ -72,7 +74,7 @@ const ipc = result.toArrowIPC();
 
 `toArrowIPC()` returns a `Uint8Array` containing an Arrow IPC stream. To read it with Apache Arrow, install `apache-arrow` and pass the bytes to its `tableFromIPC` function.
 
-`db.write` also accepts an Arrow IPC stream with int64, float64, bool, UTF-8 and UTC timestamp columns. Other Arrow input types are not supported yet.
+`db.write` also accepts an Arrow IPC stream with int64, float64, bool, UTF-8 and UTC timestamp columns. Since 0.3.1, UTF-8 columns can hold histogram JSON for pre-created histogram fields. Other Arrow input types are not supported yet.
 
 ## Use SQL
 
@@ -85,6 +87,30 @@ const sqlResult = await db.sql(
 );
 console.log(sqlResult.getRows());
 ```
+
+## Counters and native histograms
+
+Version 0.3.0 adds `increase("value")` and `rate("value")` for numeric counters, and `histogramCount`, `histogramSum`, `histogramAvg`, `histogramQuantile` and `histogramFraction` for native histogram fields. Import the helpers from `tritandb` and use them with `aggregate` or `bucket`, or call their SQL equivalents. See [aggregate semantics](/docs/guides/query/#counter-aggregates) for resets, delta streams and time ranges.
+
+After loading the [OTLP histogram example](/docs/guides/otlp/#query-a-native-histogram), **stop the server** before opening its `otlp-data/` directory from Node. Save this as a separate `.mjs` file and run it from the server's working directory:
+
+<Code code={otlpNode} lang="js" frame="none" />
+
+The result has 8 observations, a mean of 2.5 seconds and an estimated median of about 2.828427 seconds. `histogramFraction(0, 2, "value")` returns the fraction of observations between those bounds. Raw histogram values are JSON strings in rows, plain string arrays in `getColumns()` and UTF-8 in Arrow; use `JSON.parse` when you need the object. Histogram aggregates return numbers.
+
+Before opening a database last written by 0.2.x, read the [0.3.0 storage compatibility notes](/docs/concepts/storage/#storage-format-compatibility) and back it up.
+
+## Write native histograms
+
+Since 0.3.1, create a field with type `"histogram"` and pass `writer.append` a histogram object or its JSON text. The object requires `count` and `scale`; optional properties are `sum`, `min`, `max`, `zero_threshold`, `zero_count`, `positive` and `negative`. Bucket objects have `offset` and `counts`. Invalid histograms raise a `TritanError` with code `TRITAN_INVALID`.
+
+This standalone example writes the same cumulative sequence as the [OTLP histogram example](/docs/guides/otlp/#query-a-native-histogram), using an object, JSON text and a columnar write. It then copies the raw query's Arrow IPC into another histogram table.
+
+<Code code={histogramNode} lang="js" frame="none" />
+
+The first query returns 8 observations and a mean of 2.5 seconds. The copied table also has 8 observations. The first cumulative histogram is the baseline for the two later changes.
+
+Columnar `db.write` accepts histogram objects, JSON strings and nulls in the field's array. In Arrow IPC, use a UTF-8 column containing histogram JSON; query results already use this representation. Pre-create the destination histogram field and preserve tag columns with `tags`, including `__temporality__` for delta series. This preserves the source's aggregation semantics when writing results back.
 
 ## Get the latest counts
 

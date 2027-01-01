@@ -51,6 +51,14 @@ writer.commit()?;
 
 Every tag and field column must have one entry per timestamp. For missing values, use `FieldColumn::with_validity` with a boolean mask. A `false` entry marks a null. Call `commit` once you've added all the columns and batches you want to write together.
 
+### Histogram columns
+
+Since 0.3.1, `append_columns` accepts native histograms through `ColumnSlice::Histogram(&histograms)`, where `histograms` is a slice of `tritan::Histogram`. Pre-create the field with `ColumnType::Histogram`, then pass the column using `FieldColumn::new` or `FieldColumn::with_validity` for nulls. Histogram values are validated when the batch is written.
+
+`ColumnSlice` is now `#[non_exhaustive]`. If your Rust code matches its variants, include a wildcard arm. Code that only constructs column values is unaffected.
+
+The [Python](/docs/python/#write-native-histograms) and [Node.js](/docs/node/#write-native-histograms) guides show direct, columnar and Arrow histogram writes. Rust integrations using `tritan-sql` can parse the same representation with `tritan_sql::histogram_from_json`. Its JSON reader now lives in `tritan_sql::json`; the existing `tritan_server::json` path remains available.
+
 ## Choose durability
 
 The `sync` option controls when a commit is safe on disk.

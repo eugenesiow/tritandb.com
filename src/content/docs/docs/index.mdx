@@ -19,6 +19,8 @@ To run a standalone server without a Rust toolchain, use the [container image](/
 - [Query data](/docs/guides/query/) compares arrivals and completions by minute for one model.
 - [Configure](/docs/guides/configure/) covers how long to keep samples and when to sync writes to disk.
 - [Server](/docs/server/#inference-example) shows how to write 21 minutes of sample traffic over HTTP and query it with SQL.
+- [OpenTelemetry metrics](/docs/guides/otlp/) covers OTLP/HTTP ingestion from SDKs and Collectors, metric naming, counter and native histogram queries, and Prometheus remote read.
+- Write histogram fields directly with [Python](/docs/python/#write-native-histograms) or [Node.js](/docs/node/#write-native-histograms), including columnar writes and Arrow round-trips in 0.3.1.
 
 ## How the engine works
 
@@ -29,3 +31,5 @@ By default, a commit returns after the write-ahead log has synced to disk. Read 
 ## Compatibility
 
 The Rust library runs on Linux and macOS on x86-64 and ARM. It requires Rust 1.89 or newer. Before 1.0, minor releases can change the API or the on-disk format. Back up your data before upgrading.
+
+Version 0.3.0 reads 0.2.x data but writes a [new block format](/docs/concepts/storage/#storage-format-compatibility). After new-format blocks have been written, returning to 0.2.x requires restoring a pre-upgrade backup.

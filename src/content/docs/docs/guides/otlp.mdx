@@ -1,0 +1,189 @@
+---
+title: OpenTelemetry metrics
+description: Ingest OpenTelemetry metrics over HTTP, configure a Collector or SDK, and query counters and native histograms.
+---
+
+import { Code } from '@astrojs/starlight/components';
+import collectorConfig from '../../../../data/otel-collector.yaml?raw';
+import metricsExample from '../../../../../public/examples/otlp-metrics.json?raw';
+
+Since 0.3.0, TritanDB accepts OpenTelemetry **metrics** over HTTP on the server's existing port, 8086. Send protobuf with `Content-Type: application/x-protobuf` or OTLP JSON with `Content-Type: application/json`. Both support gzip compression.
+
+| Signal and transport | Endpoint |
+|---|---|
+| OTLP/HTTP metrics | `POST /v1/metrics` |
+| Prometheus-compatible OTLP path | `POST /api/v1/otlp/v1/metrics` |
+
+The server does not provide OTLP/gRPC, traces or logs. A Collector can receive gRPC metrics and forward them to TritanDB over HTTP.
+
+## Run the server
+
+Install 0.3.1 or newer using the [server guide](/docs/server/#install) or [container image](/docs/container/) to use all the endpoints in this guide. For a native installation, start the server with a separate directory for this example:
+
+```sh frame="none"
+tritan-server --dir otlp-data/ --listen 127.0.0.1:8086
+```
+
+Use only one server on port 8086. Check `tritan-server --version` and `curl -fsS http://127.0.0.1:8086/health` before sending metrics.
+
+**Upgrading from 0.2.x:** 0.3.0 writes block format 2 and can read older blocks. Once it has written new-format blocks, **0.2.x cannot reopen that database**. Before upgrading an existing database, stop its writer and back it up; to downgrade, restore the pre-upgrade backup. See [storage compatibility](/docs/concepts/storage/#storage-format-compatibility).
+
+## Configure a Collector
+
+Save this as `otelcol.yaml`. It receives local SDK traffic on the Collector's ports 4317 (gRPC) and 4318 (HTTP), batches metrics, then sends them to TritanDB on 8086.
+
+<Code code={collectorConfig} lang="yaml" frame="none" />
+
+Run `otelcol validate --config=otelcol.yaml`, then `otelcol --config=otelcol.yaml` with a distribution containing these components. See the [Collector configuration guide](https://opentelemetry.io/docs/collector/configuration/).
+
+The `otlphttp` exporter appends `/v1/metrics` to its base `endpoint`. Do not add that path a second time. If the Collector is in a container, use a TritanDB address reachable from that container; its `127.0.0.1` refers to the Collector itself.
+
+## Send directly from an SDK
+
+For an SDK with an OTLP/HTTP metrics exporter, set:
+
+```sh frame="none"
+export OTEL_EXPORTER_OTLP_METRICS_PROTOCOL=http/protobuf
+export OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://127.0.0.1:8086/v1/metrics
+export OTEL_SERVICE_NAME=inference
+export OTEL_RESOURCE_ATTRIBUTES=service.instance.id=worker-1
+```
+
+The signal-specific endpoint includes the full `/v1/metrics` path. SDK support for these environment variables varies by language; install and enable its metrics exporter as described in the [OTLP exporter configuration guide](https://opentelemetry.io/docs/languages/sdk-configuration/otlp-exporter/). Configure traces and logs separately if your application exports them.
+
+## Write and query a counter
+
+<a href="/examples/otlp-metrics.json" download="otlp-metrics.json">Download otlp-metrics.json</a> into your working directory. It contains three cumulative counter samples at 14:06:10, 14:06:20 and 14:06:30 UTC on 1 January 2026. The values are 10, 15 and 3; the third sample follows a reset.
+
+<Code code={metricsExample} lang="json" frame="none" />
+
+```sh frame="none"
+curl -fsS http://127.0.0.1:8086/v1/metrics \
+  -H 'Content-Type: application/json' --data-binary @otlp-metrics.json
+```
+
+A fully accepted JSON request returns `{}`. OTLP timestamps are Unix **nanoseconds**, regardless of the database's configured precision. The server converts them into the database's units; it does not use a `precision` URL parameter for OTLP.
+
+The default translation creates the table `inference_requests_total`, tagged `job=inference` and `instance=worker-1`. Query the SQL counter aggregates:
+
+```sh frame="none"
+curl -fsS 'http://127.0.0.1:8086/api/v1/sql?format=csv' \
+  -H 'Content-Type: text/plain' --data-binary @- <<'SQL'
+SELECT increase(value), rate(value)
+FROM inference_requests_total
+WHERE job = 'inference'
+  AND time >= '2026-01-01T14:06:00Z'
+  AND time < '2026-01-01T14:07:00Z'
+SQL
+```
+
+`increase(value)` returns 8: five before the reset, then three after it. `rate(value)` divides by the 60-second query range, returning about 0.133333 per second. The initial value of 10 is the baseline, not an increment within this query. SQL detects resets from falling values; PromQL also uses changes in `start_time` to detect resets whose next value has already risen above the previous sample.
+
+To read the final sample through the Prometheus query API, specify the example's historical time:
+
+```sh frame="none"
+curl -fsS -G http://127.0.0.1:8086/api/v1/query \
+  --data-urlencode 'query=inference_requests_total{job="inference"}' \
+  --data-urlencode 'time=2026-01-01T14:06:30Z'
+```
+
+The value is 3. For ongoing traffic, Grafana's [Prometheus data source](/docs/server/#query-data) can use queries such as `rate(inference_requests_total{job="inference"}[5m])`.
+
+## Metric names and resource attributes
+
+The default `--otlp-translation prometheus` replaces punctuation with underscores and adds Prometheus unit and counter suffixes.
+
+| OTLP input | Stored name or tag |
+|---|---|
+| `http.server.duration`, unit `s` | table `http_server_duration_seconds` |
+| Monotonic sum `inference.requests` | table `inference_requests_total` |
+| Point attribute `http.method` | tag `http_method` |
+| Resource `service.name` | tag `job` |
+| Resource `service.namespace` and `service.name` | tag `job=namespace/name` |
+| Resource `service.instance.id` | tag `instance` |
+
+Other resource attributes are written to `target_info` when the resource has a job or instance identity. To copy selected attributes onto every metric point, add, for example, `--otlp-promote k8s.namespace.name,deployment.environment` to the server command. Promoted names also follow the translation mode. Point attributes take precedence over resource-derived tags with the same name.
+
+Use `--otlp-translation none` to retain metric and attribute names as sent. Resource identity still maps to `job` and `instance`. Keep one naming policy for a database so equivalent metrics do not end up in separate tables.
+
+## Temporality and resets
+
+Both cumulative and delta sums and histograms are stored as received, without a cumulative-to-delta conversion step. Delta series carry `__temporality__="delta"`; cumulative series do not. This keeps both forms in distinct series even when their names and other tags match.
+
+PromQL `rate`, `increase` and `irate` recognize delta series and sum their increments. For cumulative counters, they use the stored `start_time` reset timestamp as well as value drops. `start_time` is in database units and is available in SQL; it is not a separate PromQL metric.
+
+SQL and the query builder also provide [counter aggregates](/docs/guides/query/#counter-aggregates). Their rate calculation uses the bucket width or explicit query range; PromQL uses its range-vector and extrapolation rules, so the numerical results need not match for sparsely sampled ranges. If you export both a delta and cumulative copy of the same traffic, select one copy when querying to avoid counting it twice.
+
+## Histograms and summaries
+
+| OTLP kind | Storage | Query surface |
+|---|---|---|
+| Gauge or sum | numeric `value`; sums also keep a valid `start_time` | SQL and PromQL |
+| Explicit-bucket histogram | one row with `count`, `sum`, optional `min`/`max`, cumulative `le_<bound>` buckets and `start_time` | SQL fields; PromQL `<name>_bucket{le="..."}`, `<name>_count`, `<name>_sum` |
+| Exponential histogram | one native `histogram` value plus `start_time` | SQL histogram aggregates; PromQL native histogram functions, rates and grouping |
+| Summary | `count`, `sum`, `quantile_<q>` and valid `start_time` | SQL fields; PromQL `<name>{quantile="..."}`, `<name>_count`, `<name>_sum` |
+
+For an **explicit-bucket** histogram translated to `http_server_duration_seconds`, this PromQL query calculates a percentile:
+
+```text title="PromQL"
+histogram_quantile(0.95, sum by (le) (rate(http_server_duration_seconds_bucket[5m])))
+```
+
+For a **native exponential** histogram with the same translated name, query the histogram itself without the `_bucket` suffix or `le` grouping:
+
+```text title="PromQL"
+histogram_quantile(0.95, sum by (job) (rate(http_server_duration_seconds[5m])))
+```
+
+PromQL supports `histogram_count`, `histogram_sum`, `histogram_avg`, `histogram_fraction`, `histogram_stddev` and `histogram_stdvar` on native histograms. It also supports `rate`, `increase`, `irate`, `sum` and `avg` with grouping, multiplication/division by scalars and addition/subtraction between matching histogram series. Native quantiles and fractions interpolate exponentially within buckets; histograms at different scales merge exactly. Queries returning histograms use Prometheus' `histogram`/`histograms` JSON form, including for Grafana heatmaps.
+
+SQL and the Rust, Python and Node query builders provide [histogram aggregates](/docs/guides/query/#native-histogram-aggregates) for observations recorded within a time range or bucket. Delta series add their points; cumulative series calculate changes, using falls in count or changes in `start_time` as resets.
+
+Native histograms preserve scale, count, sum, min/max, zero bucket, and positive/negative buckets. HTTP SQL JSON/JSONL returns a histogram object; CSV and Arrow represent it as JSON text. Python and Node result adapters also expose JSON text, which callers can parse. Unavailable histogram sum/min/max values and stale histogram markers render as null. `count(value)` counts stored histogram samples, including stale markers, rather than the observations inside each histogram; use `histogram_count(value)` to count the recorded observations.
+
+Prometheus remote write 1.0 and 2.0 can also ingest native histograms. Custom-bucket schema −53 and float histograms with fractional counts are skipped because the native type cannot store them exactly. Rejections increase `tritan_ingest_rejected_points_total`; remote write 2.0's `X-Prometheus-Remote-Write-Histograms-Written` counts accepted histograms only.
+
+Since 0.3.1, Prometheus remote read on `POST /api/v1/read` returns native histograms alongside float series, in Prometheus' bucket layout. This endpoint uses snappy-compressed protobuf, rather than the JSON returned by the PromQL query API. Python and Node can also [write histogram values directly](/docs/python/#write-native-histograms), including JSON text read from queries and Arrow results; see the [Node write example](/docs/node/#write-native-histograms).
+
+## Query a native histogram
+
+<a href="/examples/otlp-histograms.json" download="otlp-histograms.json">Download otlp-histograms.json</a>. It contains three cumulative `rpc.duration` exponential histograms at the same times as the counter example. Their counts are 4, 8 and 12, with sums of 10, 20 and 30 seconds. Each step adds four observations across buckets `(1, 2]`, `(2, 4]` and `(4, 8]`.
+
+```sh frame="none"
+curl -fsS http://127.0.0.1:8086/v1/metrics \
+  -H 'Content-Type: application/json' --data-binary @otlp-histograms.json
+
+curl -fsS 'http://127.0.0.1:8086/api/v1/sql?format=json' \
+  -H 'Content-Type: text/plain' --data-binary @- <<'SQL'
+SELECT histogram_count(value) AS observations,
+       histogram_sum(value) AS total,
+       histogram_avg(value) AS mean,
+       histogram_quantile(0.5, value) AS median,
+       histogram_fraction(0, 2, value) AS fraction
+FROM rpc_duration_seconds
+WHERE job = 'inference'
+  AND time >= '2026-01-01T14:06:00Z'
+  AND time < '2026-01-01T14:07:00Z'
+SQL
+```
+
+The result contains 8 observations, a total of 20 seconds, a mean of 2.5 seconds, an estimated median of about 2.828427 seconds and a fraction of 0.25. The first cumulative histogram is the baseline; the two later changes contribute the observations. The median interpolates halfway through `(2, 4]` in logarithmic space.
+
+For PromQL, query `histogram_quantile(0.5, rate(rpc_duration_seconds[30s]))` with `time=2026-01-01T14:06:30Z` to get the same median. PromQL extrapolates its rate across the selected range; its observation count can differ from SQL's sampled increase.
+
+You can also query these files through the [Python](/docs/python/#counters-and-native-histograms) and [Node.js](/docs/node/#counters-and-native-histograms) bindings after stopping the server.
+
+## Check acceptance and errors
+
+An HTTP 200 can contain OTLP `partialSuccess` with `rejectedDataPoints` and an `errorMessage`. Inspect the response or your exporter's diagnostics as well as the status code. Invalid points, such as a missing timestamp or unspecified sum/histogram temporality, can be rejected while valid points are accepted. The server's `/metrics` endpoint reports `tritan_ingest_rejected_points_total`.
+
+| Status | Meaning |
+|---|---|
+| 200 | Export response; check for partial success |
+| 400 | Malformed payload or invalid write, including field type conflicts |
+| 405 | Endpoint requires POST |
+| 415 | Unsupported content type |
+| 429 | Write queue full; retry after the `Retry-After` delay |
+| 500 | Internal write failure |
+
+Protobuf requests receive protobuf export/status messages; JSON requests receive JSON. Mark a point with OTLP's “no recorded value” flag to end a series with a stale marker.

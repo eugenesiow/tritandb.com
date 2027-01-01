@@ -6,7 +6,7 @@
 export const site = 'https://tritandb.com';
 export const github = 'https://github.com/eugenesiow/tritandb-kt';
 export const paper = 'https://arxiv.org/abs/1801.07947';
-export const release = 'v0.2.5';
+export const release = 'v0.3.1';
 
 // Where each source comes from, in order of preference:
 //   1. the directory in the environment variable `env`,
@@ -41,10 +41,10 @@ export const enginePages = [
 ];
 
 export const changelog = `${github}/blob/${release}/CHANGELOG.md`;
-export const pythonRelease = '0.2.5';
+export const pythonRelease = '0.3.1';
 export const pythonPackage = `https://pypi.org/project/tritandb/${pythonRelease}/`;
 export const installPython = "pip install 'tritandb[pandas]'";
-export const nodeRelease = '0.2.5';
+export const nodeRelease = '0.3.1';
 export const nodePackage = `https://www.npmjs.com/package/tritandb/v/${nodeRelease}`;
 export const installNode = 'npm install tritandb';
 export const installServer = 'cargo install tritan-server';
