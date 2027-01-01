@@ -4,7 +4,8 @@ Prepared from [v0.2.5](https://github.com/eugenesiow/tritandb-kt/releases/tag/v0
 [Review the complete source diff](https://github.com/eugenesiow/tritandb-kt/compare/v0.2.4...v0.2.5).
 
 This draft updates release/package versions and pins the generated Rust reference to the new tag.
-Handwritten guides still need review against the source changes; preparation does not assert that every example remains valid.
+The consistency update adds Rust `query_map` documentation and corrects sharded-cache eviction details.
+Performance comparisons are deferred until the full multi-engine benchmark results are available.
 Nothing is merged or published by this workflow. Keep the PR in draft until the local preview is approved.
 
 ## Published artifacts
@@ -20,13 +21,20 @@ Nothing is merged or published by this workflow. Keep the PR in draft until the 
 
 ## Guide review
 
-- [ ] Python: review `src/content/docs/docs/python.mdx` (2 changed source files).
-- [ ] Node.js: review `src/content/docs/docs/node.mdx` (4 changed source files).
-- [ ] Server and Container: review `src/content/docs/docs/{server,container}.mdx` (4 changed source files).
-- [ ] Rust quickstart, guides and concepts: review `src/content/docs/docs/` (13 changed source files).
-- [ ] Run changed examples against the published packages.
-- [ ] Check homepage tabs, installation commands, Markdown links and agent feeds locally.
-- [ ] Owner has reviewed the local preview and explicitly approved publication.
+- [x] Python: public API unchanged; pandas example passes against the published 0.2.5 wheel.
+- [x] Node.js: public API unchanged; example and typed-column checks pass against npm 0.2.5.
+- [x] Server and Container: endpoints/flags reviewed; the HTTP example passes against the checksum-verified 0.2.5 server binary.
+- [x] Rust quickstart, guides and concepts: added `query_map`, parallel-query behavior and per-shard cache eviction.
+- [x] Run changed examples against the published packages; the Rust quickstart and `query_map` example pass against exactly 0.2.5.
+- [x] Check homepage tabs, installation commands, Markdown links and agent feeds locally; card height remains 325 px at the reviewed desktop viewport.
+- [x] Owner has reviewed the local preview and explicitly approved publication, with benchmark comparisons deferred.
+
+## Validation
+
+- `npm run check`: 16 HTML pages, 14 Markdown exports and all 15 tests pass.
+- `npm run check:dev-docs`: all 14 local Markdown pages and both feeds match the build.
+- Rust, Python, Node.js and HTTP examples return the expected 720 received / 600 completed counts.
+- Annotated engine tags are resolved to their underlying commit for accurate reference metadata.
 
 ## Local preview
 

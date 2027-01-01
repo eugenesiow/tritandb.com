@@ -41,7 +41,7 @@ Building from source requires Rust 1.89 or newer.
 
 <Code code={installServer} lang="sh" frame="none" />
 
-In {release}, the server binary uses mimalloc by default. To build with the system allocator, add `--no-default-features` to the Cargo install command.
+The server binary uses mimalloc by default. To build with the system allocator, add `--no-default-features` to the Cargo install command.
 
 ## Run
 
@@ -114,6 +114,8 @@ When the ingestion queue is full, the server returns HTTP 429. Wait before retry
 | `/api/v1/series`, `/api/v1/labels` | Series and label lookup | Prometheus JSON |
 
 In Grafana, use the built-in Prometheus data source. For a local Grafana instance running on the same host, set the server URL to `http://127.0.0.1:8086`.
+
+In 0.2.5, series scans, PromQL evaluation and JSON result formatting can run in parallel. The HTTP endpoints and request formats are unchanged.
 
 ## Compaction
 

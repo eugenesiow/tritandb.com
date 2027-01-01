@@ -3,6 +3,9 @@ title: Query data
 description: Select series by tag, read points in a time range, and calculate aggregates.
 ---
 
+import { Code } from '@astrojs/starlight/components';
+import queryMapExample from '../../../../data/query-map.rs?raw';
+
 ## Build a query
 
 Start with the database from the [Rust quickstart](/docs/quickstart/). Select the `llama` model and the minute starting at 14:06 UTC on 1 January 2026. The timestamps are in milliseconds.
@@ -131,6 +134,18 @@ A missing minute can mean the worker stopped reporting. Use `.fill(Fill::Null)` 
 
 Use `batch.column("sum(received)")` to get a column by name. Each column maps directly to an Apache Arrow array.
 
+### Transform batches with `query_map`
+
+Rust 0.2.5 adds `Db::query_map`. For a raw select, it applies a function to each series batch as that series is read and retains only the function's return value. This lets conversion or other per-series work run on the same worker as the scan.
+
+Using the quickstart's `db`, `start` and `end`, this counts rows without retaining all the returned batches:
+
+<Code code={queryMapExample} lang="rust" frame="none" />
+
+The result is a `Vec<T>` in batch order. The function must be `Sync` and its return type must be `Send`, because raw-series callbacks can run on worker threads. Small scans can run serially. For an aggregate query, the function runs after the aggregate batches have been completed; it is not a per-row or per-input-series aggregation hook.
+
+The second argument is a cancellation function. `&|| false` keeps this example running; provide your own function to request cancellation. Python and Node.js keep their existing query APIs; `query_map` is a Rust API.
+
 ## Track the request backlog
 
 The [server example](/docs/server/#inference-example) loads all 1,260 samples and runs the same two sums in SQL. The file uses Unix seconds. The Rust quickstart uses milliseconds.
@@ -144,4 +159,4 @@ Start with zero outstanding requests. For each minute, add the number of request
 
 ## Concurrency
 
-Many queries can run at the same time. Each query sees a consistent state of the database. A commit waits for running queries to finish.
+Many queries can run at the same time. In 0.2.5, a query can also scan series on multiple worker threads, with parallelism chosen from the estimated work. Each query sees a consistent state of the database. A commit waits for running queries to finish.

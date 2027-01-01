@@ -25,7 +25,7 @@ Only `precision` is stored in the database. You set the other options each time 
 | `head_chunk_rows` | 1024 | Rows kept uncompressed in memory for each series before they are compressed. Smaller values use less memory and write more slowly. |
 | `reorder_window` | 60 s | How long TritanDB waits for late points before it stores an hour. |
 | `checkpoint_bytes` | 64 MiB | Log size that starts a checkpoint. Smaller values give faster recovery. |
-| `cache_bytes` | 64 MiB | Memory for decoded blocks. |
+| `cache_bytes` | 64 MiB | Total memory budget for decoded blocks, divided among cache shards. |
 | `retention_days` | none | Number of whole UTC days to keep. `None` keeps all data. |
 | `compaction` | `CompactionMode::Auto` | Check eligible days at checkpoints and on close. Use `CompactionMode::Manual` to schedule the work yourself. |
 | `compaction_quiet` | 60 s | Wait this long after the last write to a closed day before compacting it at a checkpoint. Zero disables the wait. |
